@@ -11,6 +11,7 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
 | 2 | 2 pricing | QuantLib oracle (same test, next Hypothesis example) | Short-stub reference start computed as `adjust(end - tenor)`, ignoring the end-of-month rule | 42cffaa |
 | 3 | 5 curve | Measurement against synthetic truth | First curve fitter refitted all six NSS parameters every day: 72 ms/day and decay parameters jumping by ~3 years day to day | 920e93a |
 | 4 | 6 state space | Unit test (`test_noise_curve_recovers_size_dependence`) | Noise curve fitted with a variance-matched Student-t likelihood overstated the noise variance by about 37% on Gaussian data | 1808cc4 |
+| 5 | 7 ML layer | Hypothesis property test (`test_prior_is_monotone_in_rating`) | Monotone-constrained gradient boosting with absolute-error loss was not monotone in rating | c78b87f |
 
 ## Incident details
 
@@ -73,3 +74,19 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
 - **Fix:** two-pass Gaussian likelihood, dropping pairs beyond 4 sd under the first pass.
   Fitted variances are now within 3% of truth at 0.5, 5 and 50 cr, and the test asserts 8%.
   (1808cc4)
+
+### 5. Absolute-error loss silently broke the monotone rating constraint
+
+- **Generated:** the structural prior used `HistGradientBoostingRegressor(loss="absolute_error",
+  monotonic_cst=...)`, on the assumption that the constraint holds for any loss and that an
+  absolute loss would be robust to bad prints.
+- **Symptom:** Hypothesis found feature rows where raising the rating from notch 8 to 11
+  lowered the prediction by about 1 bp, violating INV-9. scikit-learn raised no warning.
+- **Root cause:** for absolute-error (and quantile) losses scikit-learn grows each tree on
+  gradients under the constraint, then replaces every leaf value with a median of the
+  leaf's residuals. That second step ignores the constraint. A standalone reproduction gave
+  worst decreases of -1.35 bp (no categorical features) and -0.57 bp (with), against exactly
+  0 for squared error.
+- **Fix:** squared-error loss with targets winsorised at the 1%/99% quantiles for
+  robustness, and a config validator that rejects monotone constraints with any other loss.
+  The property test now passes on 50 random cases per run. (c78b87f)
