@@ -89,6 +89,24 @@ class IngestConfig(_Strict):
     column_aliases: dict[str, list[str]]
 
 
+class CurveConfig(_Strict):
+    quote_type: Literal["par", "zero"]
+    quote_frequency: Literal[1, 2, 4]
+    tau_bounds: tuple[float, float]
+    min_tau_gap: float = Field(ge=0)
+    max_condition: float = Field(gt=1)
+    max_rmse_bps: float = Field(gt=0)
+    noise_floor_bps: float = Field(gt=0)
+    min_quotes_nss: int = Field(ge=6)
+    min_quotes_ns: int = Field(ge=4)
+    max_tenor_check: float = Field(gt=0)
+    on_failure: Literal["carry_forward", "raise"]
+    gradient_step: float = Field(gt=0)
+    refit_taus_every: int = Field(gt=0)
+    refit_rmse_bps: float = Field(gt=0)
+    max_gauss_newton: int = Field(gt=0)
+
+
 class SynthCurveConfig(_Strict):
     mean_betas: list[float]
     taus: tuple[float, float]
@@ -198,6 +216,7 @@ class LanternConfig(_Strict):
     solver: SolverConfig
     ratings: RatingsConfig
     ingest: IngestConfig
+    curve: CurveConfig
     synth: SynthConfig
 
     def hash(self) -> str:
