@@ -1,0 +1,32 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.27"
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+      - run: make lint
+      - run: make typecheck
+      - run: uv run --frozen pytest --cov=lantern --cov-report=term
+
+  one-command:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: make run finishes under 180 s
+        run: |
+          start=$(date +%s)
+          make run
+          elapsed=$(( $(date +%s) - start ))
+          echo "make run took ${elapsed}s"
+          test -f out/report.html
+          test "$elapsed" -lt 180

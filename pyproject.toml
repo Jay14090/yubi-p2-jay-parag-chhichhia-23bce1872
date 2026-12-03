@@ -1,0 +1,80 @@
+[project]
+name = "lantern"
+version = "1.0.0"
+description = "Illiquid fixed-income valuation with calibrated uncertainty"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+    "pandas==3.1.2",
+    "pyarrow==26.0.1",
+    "scikit-learn==1.9.1",
+    "pydantic==2.14.4",
+    "pyyaml==6.0.4",
+    "jinja2==3.1.6",
+    "typer==0.29.3",
+    "rich==15.0.0",
+]
+
+[project.optional-dependencies]
+api = ["fastapi==0.165.1", "uvicorn==0.55.0"]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "hypothesis==6.170.27",
+    "QuantLib==1.44",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "httpx==0.29.0",
+    "pandas-stubs==3.1.2.261202",
+    "types-PyYAML==6.0.12.20261122",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project.scripts]
+lantern = "lantern.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lantern"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "slow: long-running statistical or benchmark-scale tests",
+    "oracle: QuantLib parity tests",
+]
+filterwarnings = ["error::RuntimeWarning:lantern.*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF", "NPY", "PL"]
+ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0912", "PLR0915", "N803", "N806", "RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+packages = ["lantern"]
+warn_unused_configs = true
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["lantern.core.*", "lantern.pricing.*", "lantern.curve.*", "lantern.model.*", "lantern.calibration.*"]
+strict = true
+
+[tool.coverage.run]
+source = ["lantern"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
