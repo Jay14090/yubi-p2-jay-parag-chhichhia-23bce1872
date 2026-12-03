@@ -12,6 +12,8 @@ conventions:
   default_day_count: "ACT/ACT-ICMA"
   default_frequency: 1
   default_bdc: "following"
+  maturity_bdc: "preceding"          # verify: redemption on a holiday moves to the previous working day
+  weekend_days: [5, 6]               # Monday=0 .. Sunday=6
   end_of_month: false
   settlement_days: 1
   zero_coupon_compounding: 1
