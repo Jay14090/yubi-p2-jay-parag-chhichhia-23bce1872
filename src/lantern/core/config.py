@@ -107,6 +107,59 @@ class CurveConfig(_Strict):
     max_gauss_newton: int = Field(gt=0)
 
 
+class HyperValues(_Strict):
+    q_market: float = Field(gt=0)
+    q_sector: float = Field(gt=0)
+    q_issuer: float = Field(gt=0)
+    q_bond: float = Field(ge=0)
+    p0_market: float = Field(gt=0)
+    p0_sector: float = Field(gt=0)
+    p0_issuer: float = Field(gt=0)
+    p0_bond: float = Field(gt=0)
+    rating_shock: float = Field(ge=0)
+
+
+class NoiseConfig(_Strict):
+    min_pairs: int = Field(gt=0)
+    init: tuple[float, float, float]
+    bounds: tuple[tuple[float, float], tuple[float, float], tuple[float, float]]
+
+
+class RobustConfig(_Strict):
+    huber_k: float = Field(gt=0)
+    gate_k: float = Field(gt=0)
+
+
+class StateSpaceConfig(_Strict):
+    tenor_nodes: list[float]
+    init_days: int = Field(gt=0)
+    burn_in_days: int = Field(ge=0)
+    hyper_init: HyperValues
+    hyper_bounds: dict[str, tuple[float, float]]
+    estimate: list[str]
+    mle_max_iter: int = Field(ge=0)
+    mle_window_days: int = Field(gt=0)
+    noise: NoiseConfig
+    robust: RobustConfig
+    psd_check_every: int = Field(gt=0)
+
+    @model_validator(mode="after")
+    def _check(self) -> StateSpaceConfig:
+        if self.tenor_nodes != sorted(self.tenor_nodes) or len(self.tenor_nodes) < 1:
+            raise ValueError("tenor_nodes must be a non-empty increasing list")
+        unknown = set(self.estimate) - set(HyperValues.model_fields)
+        if unknown:
+            raise ValueError(f"unknown hyperparameters to estimate: {sorted(unknown)}")
+        missing = set(self.estimate) - set(self.hyper_bounds)
+        if missing:
+            raise ValueError(f"estimated hyperparameters need bounds: {sorted(missing)}")
+        if self.burn_in_days < self.init_days:
+            raise ValueError("burn_in_days must be at least init_days")
+        if self.robust.gate_k <= self.robust.huber_k:
+            raise ValueError("robust.gate_k must exceed robust.huber_k")
+        return self
+
+
 class SynthCurveConfig(_Strict):
     mean_betas: list[float]
     taus: tuple[float, float]
@@ -217,6 +270,7 @@ class LanternConfig(_Strict):
     ratings: RatingsConfig
     ingest: IngestConfig
     curve: CurveConfig
+    state_space: StateSpaceConfig
     synth: SynthConfig
 
     def hash(self) -> str:

@@ -348,8 +348,26 @@ def _load_trades(
         }
     )
     out["ts"] = pd.to_datetime(out["ts"], utc=True)
+    if "trade_id" in frame:
+        out["trade_id"] = frame["trade_id"].astype(str).to_numpy()[keep]
+    else:
+        out["trade_id"] = _content_ids(out).to_numpy()
     out = out.sort_values(["day", "ts", "isin", "price", "notional"], kind="stable")
     return out.reset_index(drop=True)
+
+
+def _content_ids(out: pd.DataFrame) -> pd.Series:
+    """Identifiers from parsed row content, independent of row order and file format."""
+    key = pd.DataFrame(
+        {
+            "isin": out["isin"].astype(str),
+            "ts": out["ts"].astype("int64"),
+            "price": out["price"].round(8),
+            "notional": out["notional"].round(2),
+        }
+    )
+    hashed = pd.util.hash_pandas_object(key, index=False)
+    return hashed.map(lambda h: f"h{h:016x}")
 
 
 def _load_curve(

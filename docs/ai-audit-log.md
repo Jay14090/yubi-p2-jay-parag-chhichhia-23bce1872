@@ -10,6 +10,7 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
 | 1 | 2 pricing | QuantLib oracle (`test_end_of_month_parity`) | End-of-month schedule rule written from memory of older QuantLib: intermediate dates snapped to the last business day of the month | 42cffaa |
 | 2 | 2 pricing | QuantLib oracle (same test, next Hypothesis example) | Short-stub reference start computed as `adjust(end - tenor)`, ignoring the end-of-month rule | 42cffaa |
 | 3 | 5 curve | Measurement against synthetic truth | First curve fitter refitted all six NSS parameters every day: 72 ms/day and decay parameters jumping by ~3 years day to day | 920e93a |
+| 4 | 6 state space | Unit test (`test_noise_curve_recovers_size_dependence`) | Noise curve fitted with a variance-matched Student-t likelihood overstated the noise variance by about 37% on Gaussian data | 1808cc4 |
 
 ## Incident details
 
@@ -55,3 +56,20 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
   parameters held; full refit every 20 business days or when the quick fit is rejected.
   Result: 1.9 s for 520 days, zero-rate error versus truth unchanged or better (max 1.5 bp
   instead of 3.1 bp at 5y), decay parameters piecewise constant. (920e93a)
+
+### 4. Student-t noise likelihood biased the noise curve upward
+
+- **Generated:** the size-dependent noise curve `a + c/q^beta` was fitted to same-day trade
+  pairs with a Student-t (4 d.o.f.) likelihood, parameterised so the t density had the
+  model variance, on the reasoning that heavy tails make it robust to bad prints.
+- **Symptom:** on 32,000 simulated Gaussian pairs with known `a = 9, c = 200, beta = 0.8`
+  the fitted variance at a 5 cr trade was 88 bps^2 against a true 64 (+37%), and similar at
+  other sizes. The first version of the test used too few pairs to separate the bias from
+  sampling noise; a larger sample made it unambiguous.
+- **Root cause:** matching the t's variance to the model variance is not the same as
+  matching its scale. On Gaussian data the t likelihood fits the core of the distribution
+  with a scale close to the Gaussian sd, which forces the variance (scale^2 * nu / (nu-2))
+  to be about twice too large; the optimiser compromises at a biased value.
+- **Fix:** two-pass Gaussian likelihood, dropping pairs beyond 4 sd under the first pass.
+  Fitted variances are now within 3% of truth at 0.5, 5 and 50 cr, and the test asserts 8%.
+  (1808cc4)

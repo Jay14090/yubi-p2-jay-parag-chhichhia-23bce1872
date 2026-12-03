@@ -6,10 +6,14 @@ import datetime as dt
 from functools import lru_cache
 from pathlib import Path
 
+import numpy as np
+import pandas as pd
 from hypothesis import strategies as st
 
 from lantern.calendar.business import BusinessCalendar, load_calendar
-from lantern.core.dates import add_months
+from lantern.core.dates import add_months, to_days
+from lantern.core.ratings import RatingScale
+from lantern.model.structure import FactorStructure
 from lantern.pricing.cashflows import BondTerms
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,3 +48,29 @@ def bond_terms(draw: st.DrawFn, zero: bool | None = None) -> BondTerms:
         maturity_date=maturity,
         zero_compounding=draw(st.sampled_from([1, 2])) if is_zero else 1,
     )
+
+
+def tiny_structure(
+    cfg,
+    n_issuers: int = 2,
+    bonds_per_issuer: int = 2,
+    nodes=(5.0,),
+    sectors: tuple[str, ...] = ("S0",),
+    rating: int = 2,
+):
+    """A small factor structure: bonds of ``n_issuers`` issuers, all maturing in 2040."""
+    rows = []
+    for i in range(n_issuers):
+        for j in range(bonds_per_issuer):
+            rows.append(
+                {
+                    "issuer_id": f"I{i}",
+                    "sector": sectors[i % len(sectors)],
+                    "rating_ordinal": rating,
+                    "isin": f"B{i}{j}",
+                }
+            )
+    bonds = pd.DataFrame(rows).set_index("isin")
+    scale = RatingScale.from_config(cfg.ratings)
+    maturity = np.full(len(bonds), to_days(dt.date(2040, 1, 1)), dtype=np.int64)
+    return FactorStructure.build(bonds, maturity, scale, list(nodes)), scale
