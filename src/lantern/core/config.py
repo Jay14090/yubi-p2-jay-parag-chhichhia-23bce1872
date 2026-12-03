@@ -36,6 +36,8 @@ class ConventionsConfig(_Strict):
     default_day_count: DayCountName
     default_frequency: Literal[0, 1, 2, 4, 12]
     default_bdc: BdcName
+    maturity_bdc: BdcName
+    weekend_days: list[int]
     end_of_month: bool
     settlement_days: int = Field(ge=0, le=5)
     zero_coupon_compounding: Literal[1, 2, 4, 12]
