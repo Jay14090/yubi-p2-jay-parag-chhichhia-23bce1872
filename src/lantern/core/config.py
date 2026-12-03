@@ -89,12 +89,116 @@ class IngestConfig(_Strict):
     column_aliases: dict[str, list[str]]
 
 
+class SynthCurveConfig(_Strict):
+    mean_betas: list[float]
+    taus: tuple[float, float]
+    ar_phi: float = Field(gt=0, lt=1)
+    daily_vol_bps: list[float]
+    policy_jump_prob: float = Field(ge=0, le=1)
+    policy_jump_bps: float = Field(ge=0)
+    quote_tenors: list[float]
+    quote_frequency: Literal[1, 2, 4]
+    quote_noise_bps: float = Field(ge=0)
+
+
+class SynthSpreadConfig(_Strict):
+    bucket_base_bps: dict[str, float]
+    notch_step_bps: float
+    tenor_curvature: dict[str, float]
+    market_phi: float = Field(gt=0, le=1)
+    market_vol_bps: dict[str, float]
+    market_common_corr: float = Field(ge=0, le=1)
+    sector_phi: float = Field(gt=0, le=1)
+    sector_vol_bps: float = Field(ge=0)
+    issuer_phi: float = Field(gt=0, le=1)
+    issuer_vol_bps: float = Field(ge=0)
+    issuer_jump_prob: float = Field(ge=0, le=1)
+    issuer_jump_t_dof: float = Field(gt=2)
+    issuer_jump_scale_bps: float = Field(ge=0)
+    subordinated_bps: float
+    unsecured_bps: float
+    size_coef_bps: float
+    size_ref_cr: float = Field(gt=0)
+    zero_coupon_bps: float
+    amortizing_bps: float
+    bond_idio_sd_bps: float = Field(ge=0)
+    liquidity_bps: float = Field(ge=0)
+
+
+class SynthRegimeConfig(_Strict):
+    stress_entry_prob: float = Field(ge=0, le=1)
+    stress_exit_prob: float = Field(ge=0, le=1)
+    stress_vol_multiplier: float = Field(gt=0)
+    stress_liquidity_multiplier: float = Field(gt=0)
+    sector_episode_day: float = Field(ge=0, le=1)
+    sector_episode_sector: str
+    sector_episode_bps: float
+    sector_episode_ramp_days: int = Field(gt=0)
+    sector_episode_decay: float = Field(gt=0, le=1)
+    sector_episode_liquidity: float = Field(gt=0)
+
+
+class SynthRatingConfig(_Strict):
+    downgrade_prob_annual: dict[str, float]
+    upgrade_prob_annual: dict[str, float]
+    multi_notch_prob: float = Field(ge=0, le=1)
+    jump_bps_per_notch: float
+    default_prob_annual_hy: float = Field(ge=0, le=1)
+    recovery_price: float = Field(gt=0, lt=100)
+    agencies: list[str]
+
+
+class SynthTradingConfig(_Strict):
+    trades_per_day: float = Field(gt=0)
+    activity_lognormal_sd: float = Field(ge=0)
+    size_elasticity: float
+    on_the_run_days: int = Field(ge=0)
+    on_the_run_boost: float = Field(ge=1)
+    rating_activity: dict[str, float]
+    institutional_share: float = Field(ge=0, le=1)
+    institutional_cr_lognormal: tuple[float, float]
+    retail_cr_lognormal: tuple[float, float]
+    noise_a_bps2: float = Field(ge=0)
+    noise_c_bps2: float = Field(ge=0)
+    noise_beta: float = Field(ge=0)
+    outlier_prob: float = Field(ge=0, le=1)
+    outlier_bps: tuple[float, float]
+    price_only_share: float = Field(ge=0, le=1)
+    yield_only_share: float = Field(ge=0, le=1)
+
+
+class SynthConfig(_Strict):
+    n_bonds: int = Field(gt=0)
+    n_issuers: int = Field(gt=0)
+    start_date: str
+    n_days: int = Field(gt=10)
+    sectors: list[str]
+    bucket_weights: dict[str, float]
+    bonds_per_issuer_pareto: float = Field(gt=0)
+    tenor_years: tuple[int, int]
+    frequency_weights: dict[str, float]
+    zero_share: float = Field(ge=0, le=1)
+    amortizing_share: float = Field(ge=0, le=1)
+    day_count_weights: dict[DayCountName, float]
+    bdc_weights: dict[BdcName, float]
+    subordinated_share: float = Field(ge=0, le=1)
+    secured_share: float = Field(ge=0, le=1)
+    issue_size_cr_lognormal: tuple[float, float]
+    curve: SynthCurveConfig
+    spreads: SynthSpreadConfig
+    regimes: SynthRegimeConfig
+    ratings: SynthRatingConfig
+    trading: SynthTradingConfig
+    showcase_bonds: int = Field(ge=0)
+
+
 class LanternConfig(_Strict):
     run: RunConfig
     conventions: ConventionsConfig
     solver: SolverConfig
     ratings: RatingsConfig
     ingest: IngestConfig
+    synth: SynthConfig
 
     def hash(self) -> str:
         """Stable short hash of the full configuration, recorded on every valuation."""

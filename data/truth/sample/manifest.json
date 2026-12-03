@@ -1,0 +1,15 @@
+{
+  "generator": "lantern.synth",
+  "seed": 7,
+  "n_bonds": 1500,
+  "n_issuers": 250,
+  "n_sectors": 12,
+  "n_days": 520,
+  "first_date": "2024-07-01",
+  "last_date": "2026-07-09",
+  "n_trades": 31172,
+  "n_rating_actions": 65,
+  "n_defaults": 0,
+  "stress_days": 93,
+  "label": "SYNTHETIC DATA - not real market data"
+}
