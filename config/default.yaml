@@ -1,0 +1,65 @@
+# Lantern default configuration. Every convention and threshold used by the code is here.
+# Values marked "verify" in docs/conventions.md must be checked against official sources
+# before production use.
+
+run:
+  model_version: "1.0.0"
+  seed: 7
+  timezone: "Asia/Kolkata"
+  reference_notional_cr: 5.0        # valuation is for an institutional block of this size (INR crore)
+
+conventions:
+  default_day_count: "ACT/ACT-ICMA"
+  default_frequency: 1
+  default_bdc: "following"
+  end_of_month: false
+  settlement_days: 1
+  zero_coupon_compounding: 1
+  face_value: 100.0
+  calendar_file: "data/calendars/in_sample_holidays.csv"
+
+solver:
+  yield_tol: 1.0e-12
+  spread_tol: 1.0e-10
+  max_iter: 100
+  yield_bracket: [-0.5, 5.0]
+  spread_bracket: [-0.5, 5.0]
+
+ratings:
+  scale: ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB", "BBB-",
+          "BB+", "BB", "BB-", "B+", "B", "B-", "C", "D"]
+  buckets:
+    AAA: ["AAA"]
+    AA: ["AA+", "AA", "AA-"]
+    A: ["A+", "A", "A-"]
+    BBB: ["BBB+", "BBB", "BBB-"]
+    HY: ["BB+", "BB", "BB-", "B+", "B", "B-", "C", "D"]
+  aliases:
+    "AAA(SO)": "AAA"
+    "AAA(CE)": "AAA"
+    "AA+(CE)": "AA+"
+    "AA(CE)": "AA"
+    "SOV": "AAA"
+
+ingest:
+  max_abs_yield: 2.0                # 200%: distressed paper can trade at very high yields
+  min_clean_price: 0.01
+  max_clean_price: 250.0
+  max_coupon_rate: 0.5
+  quarantine_file: "quarantine.csv"
+  column_aliases:
+    isin: ["isin", "security", "security_id", "isin_code"]
+    issuer_id: ["issuer_id", "issuer", "issuer_code"]
+    issuer_name: ["issuer_name", "issuer_full_name"]
+    coupon_rate: ["coupon_rate", "coupon", "coupon_pct", "coupon_(%)"]
+    maturity_date: ["maturity_date", "maturity", "redemption_date"]
+    issue_date: ["issue_date", "allotment_date", "dated_date"]
+    rating: ["rating", "credit_rating", "current_rating"]
+    price: ["price", "clean_price", "trade_price", "price_(clean)"]
+    yield: ["yield", "ytm", "trade_yield", "yield_(%)"]
+    ts: ["ts", "timestamp", "trade_time", "trade_datetime", "datetime", "trade_date"]
+    quantity: ["quantity", "qty", "face_value_traded"]
+    notional: ["notional", "value", "trade_value", "amount"]
+    tenor_years: ["tenor_years", "tenor", "maturity_years"]
+    date: ["date", "as_of", "curve_date", "quote_date"]
+    sector: ["sector", "industry"]
