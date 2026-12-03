@@ -129,6 +129,41 @@ state_space:
     gate_k: 8.0                        # beyond this a trade is rejected and logged
   psd_check_every: 25                  # days between full eigenvalue checks of P
 
+splits:                                # chronological; evaluation never trains on its own days
+  train_frac: 0.50                     # fraction of trading days: filter MLE, ML layer
+  calib_frac: 0.25                     # next fraction: conformal calibration
+  purge_days: 5                        # business days dropped between consecutive blocks
+  cold_start_issuer_frac: 0.08         # issuers withheld until the test block
+  cold_start_seed: 11
+
+ml:
+  prior:                               # bond-level residual over the systematic factors
+    max_iter: 200
+    learning_rate: 0.05
+    max_leaf_nodes: 15
+    min_samples_leaf: 50
+    l2_regularization: 1.0
+    loss: squared_error                # absolute_error breaks monotone constraints (audit #5)
+    winsorize: 0.01                    # targets clipped to [1%, 99%] quantiles for robustness
+    monotone:                          # +1 increasing, -1 decreasing; finance priors
+      rating: 1                        # worse rating, wider spread (INV-9)
+      subordinated: 1
+      secured: -1
+      log_issue_size: -1
+  scale:                               # expected |error|, used to normalise conformal scores
+    max_iter: 150
+    learning_rate: 0.05
+    max_leaf_nodes: 15
+    min_samples_leaf: 100
+    l2_regularization: 1.0
+    loss: squared_error
+    winsorize: 0.005
+    monotone:
+      log_model_sd: 1
+      log_staleness: 1
+    floor_ratio: 0.25                  # scale never below this fraction of the model sd
+  random_state: 7
+
 # Synthetic market generator (lantern synth). Dynamics deliberately differ from the model:
 # smooth tenor curves, fat-tailed issuer jumps, regime switching and a nonlinear liquidity
 # premium, so evaluation does not test the model on its own assumptions.

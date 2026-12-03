@@ -160,6 +160,49 @@ class StateSpaceConfig(_Strict):
         return self
 
 
+class SplitsConfig(_Strict):
+    train_frac: float = Field(gt=0, lt=1)
+    calib_frac: float = Field(gt=0, lt=1)
+    purge_days: int = Field(ge=0)
+    cold_start_issuer_frac: float = Field(ge=0, lt=0.5)
+    cold_start_seed: int
+
+    @model_validator(mode="after")
+    def _check(self) -> SplitsConfig:
+        if self.train_frac + self.calib_frac >= 1:
+            raise ValueError("train_frac + calib_frac must leave a test block")
+        return self
+
+
+class BoosterConfig(_Strict):
+    max_iter: int = Field(gt=0)
+    learning_rate: float = Field(gt=0, le=1)
+    max_leaf_nodes: int = Field(ge=2)
+    min_samples_leaf: int = Field(gt=0)
+    l2_regularization: float = Field(ge=0)
+    loss: Literal["absolute_error", "squared_error"]
+    winsorize: float = Field(ge=0, lt=0.5)
+    monotone: dict[str, Literal[-1, 0, 1]]
+
+    @model_validator(mode="after")
+    def _check(self) -> BoosterConfig:
+        # scikit-learn refits leaf values for absolute_error after growing each tree,
+        # without the monotone constraint; the result is not monotone (audit log #5).
+        if self.loss != "squared_error" and any(self.monotone.values()):
+            raise ValueError("monotone constraints require loss: squared_error")
+        return self
+
+
+class ScaleBoosterConfig(BoosterConfig):
+    floor_ratio: float = Field(gt=0, le=1)
+
+
+class MLConfig(_Strict):
+    prior: BoosterConfig
+    scale: ScaleBoosterConfig
+    random_state: int
+
+
 class SynthCurveConfig(_Strict):
     mean_betas: list[float]
     taus: tuple[float, float]
@@ -271,6 +314,8 @@ class LanternConfig(_Strict):
     ingest: IngestConfig
     curve: CurveConfig
     state_space: StateSpaceConfig
+    splits: SplitsConfig
+    ml: MLConfig
     synth: SynthConfig
 
     def hash(self) -> str:

@@ -44,6 +44,24 @@ IntArray = NDArray[np.int64]
 LOG_2PI = math.log(2 * math.pi)
 
 
+def isotonic_increasing(y: FloatArray, w: FloatArray) -> FloatArray:
+    """Weighted least-squares non-decreasing fit (pool adjacent violators)."""
+    means: list[float] = []
+    weights: list[float] = []
+    counts: list[int] = []
+    for value, weight in zip(y.tolist(), w.tolist(), strict=True):
+        means.append(value)
+        weights.append(weight)
+        counts.append(1)
+        while len(means) > 1 and means[-2] > means[-1]:
+            m2, w2, c2 = means.pop(), weights.pop(), counts.pop()
+            total = weights[-1] + w2
+            means[-1] = (means[-1] * weights[-1] + m2 * w2) / total
+            weights[-1] = total
+            counts[-1] += c2
+    return np.repeat(np.asarray(means), counts)
+
+
 @dataclass(frozen=True)
 class NoiseCurve:
     """Observation noise variance ``a + c / q^beta`` in bps^2 for trade size ``q`` in crore."""
@@ -124,18 +142,36 @@ class SpreadFilter:
         self.P[k, k] += notches * self.hyper.rating_shock
 
     # ----- prediction -----------------------------------------------------------------
-    def common(self, idx: IntArray, w: FloatArray) -> tuple[FloatArray, FloatArray]:
+    def ordered_state(self) -> FloatArray:
+        """State mean with market levels made non-decreasing from best to worst rating
+        bucket at every tenor node (precision-weighted isotonic regression).
+
+        Used for reported estimates only (INV-9's structural half); the filter itself keeps
+        the unconstrained state, since constraining it would bias later updates."""
+        st = self.structure
+        x = self.x.copy()
+        levels = x[: st.n_market].reshape(st.n_buckets, st.n_nodes)
+        weights = 1.0 / np.diag(self.P)[: st.n_market].reshape(st.n_buckets, st.n_nodes)
+        for k in range(st.n_nodes):
+            levels[:, k] = isotonic_increasing(levels[:, k], weights[:, k])
+        x[: st.n_market] = levels.ravel()
+        return x
+
+    def common(
+        self, idx: IntArray, w: FloatArray, ordered: bool = True
+    ) -> tuple[FloatArray, FloatArray]:
         """Mean and variance of ``h' x`` for each row of loadings."""
-        mean = np.einsum("nc,nc->n", w, self.x[idx])
+        x = self.ordered_state() if ordered else self.x
+        mean = np.einsum("nc,nc->n", w, x[idx])
         sub = self.P[idx[:, :, None], idx[:, None, :]]
         var = np.einsum("nc,ncd,nd->n", w, sub, w)
         return mean, np.maximum(var, 0.0)
 
     def predict(
-        self, bond: IntArray, idx: IntArray, w: FloatArray
+        self, bond: IntArray, idx: IntArray, w: FloatArray, ordered: bool = True
     ) -> tuple[FloatArray, FloatArray, FloatArray, FloatArray]:
         """(common mean, common variance, bond effect, bond-effect variance) per row."""
-        mean, var = self.common(idx, w)
+        mean, var = self.common(idx, w, ordered)
         return mean, var, self.b[bond], self.v[bond]
 
     # ----- update ---------------------------------------------------------------------
@@ -143,7 +179,7 @@ class SpreadFilter:
         result = UpdateResult()
         if len(batch.bond) == 0:
             return result
-        mean, var, b, v = self.predict(batch.bond, batch.idx, batch.w)
+        mean, var, b, v = self.predict(batch.bond, batch.idx, batch.w, ordered=False)
         r_trade = self.noise.variance(batch.size_cr)
         pred = mean + batch.offset + b
         sd = np.sqrt(var + v + r_trade)
