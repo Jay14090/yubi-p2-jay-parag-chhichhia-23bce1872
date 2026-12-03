@@ -43,10 +43,10 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
 
 ### 3. Daily full NSS refit: slow and unstable
 
-- **Generated:** \`fit_curve\` ran bounded nonlinear least squares over all six NSS
+- **Generated:** `fit_curve` ran bounded nonlinear least squares over all six NSS
   parameters every day with a numerical Jacobian, warm-started from the previous day.
 - **Symptom:** fitting 520 sample days took 37.5 s (72 ms/day), a third of the whole run
-  budget, and the median day-to-day change in \`tau2\` was 3.4 years even though zero rates
+  budget, and the median day-to-day change in `tau2` was 3.4 years even though zero rates
   matched the truth to about 0.5 bp.
 - **Root cause:** NSS decay parameters are weakly identified, so a warm start does not
   stop them wandering along a flat ridge of the objective, and every wander costs many
