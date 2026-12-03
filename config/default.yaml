@@ -97,6 +97,38 @@ curve:
   max_gauss_newton: 20
   gradient_step: 1.0e-5
 
+state_space:
+  tenor_nodes: [1.0, 3.0, 6.0, 12.0]   # market factor nodes in years; linear interpolation
+  init_days: 20                        # business days used only to initialise market levels
+  burn_in_days: 40                     # predictions before this are never scored or trained on
+  hyper_init:                          # starting values (bps^2; per business day for q_*)
+    q_market: 2.0
+    q_sector: 1.0
+    q_issuer: 2.0
+    q_bond: 0.05
+    p0_market: 2500.0
+    p0_sector: 400.0
+    p0_issuer: 900.0
+    p0_bond: 400.0
+    rating_shock: 1600.0             # issuer variance added per notch of a rating action
+  hyper_bounds:                        # log-space bounds for maximum likelihood
+    q_market: [0.01, 400.0]
+    q_sector: [0.01, 400.0]
+    q_issuer: [0.01, 400.0]
+    q_bond: [0.0001, 25.0]
+    p0_bond: [1.0, 10000.0]
+  estimate: ["q_market", "q_sector", "q_issuer", "q_bond", "p0_bond"]
+  mle_max_iter: 5                      # each evaluation is a full filter pass (run budget)
+  mle_window_days: 200                 # most recent training days used in the likelihood
+  noise:
+    min_pairs: 30
+    init: [16.0, 100.0, 0.5]           # a (bps^2), c (bps^2 * cr^beta), beta
+    bounds: [[0.25, 2500.0], [0.0, 25000.0], [0.0, 2.0]]
+  robust:
+    huber_k: 3.0                       # innovations clipped at k standard deviations
+    gate_k: 8.0                        # beyond this a trade is rejected and logged
+  psd_check_every: 25                  # days between full eigenvalue checks of P
+
 # Synthetic market generator (lantern synth). Dynamics deliberately differ from the model:
 # smooth tenor curves, fat-tailed issuer jumps, regime switching and a nonlinear liquidity
 # premium, so evaluation does not test the model on its own assumptions.

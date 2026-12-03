@@ -117,6 +117,11 @@ class BusinessCalendar:
     def advance(self, day: int, n: int) -> int:
         return int(self.advance_vec(np.array([day]), n)[0])
 
+    def business_days_between(self, start: int, end: int) -> int:
+        """Number of business days in ``(start, end]``."""
+        ordinal = self._business_ordinal
+        return int(ordinal[self._offset(end)] - ordinal[self._offset(start)])
+
     def is_end_of_month(self, day: int) -> bool:
         """True when the next business day falls in a later month (business month end)."""
         nxt = self.adjust(day + 1, "following")
