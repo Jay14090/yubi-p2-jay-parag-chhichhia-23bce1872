@@ -49,6 +49,13 @@ ingest:
   max_clean_price: 250.0
   max_coupon_rate: 0.5
   quarantine_file: "quarantine.csv"
+  price_yield_conflict: 0.05        # per 100 face; beyond this a supplied yield is replaced
+  default_sector: "UNKNOWN"
+  default_seniority: "senior"
+  default_secured: false
+  default_issue_size_cr: 100.0
+  default_notional_cr: 5.0
+  default_agency: "UNKNOWN"
   column_aliases:
     isin: ["isin", "security", "security_id", "isin_code"]
     issuer_id: ["issuer_id", "issuer", "issuer_code"]
@@ -65,3 +72,10 @@ ingest:
     tenor_years: ["tenor_years", "tenor", "maturity_years"]
     date: ["date", "as_of", "curve_date", "quote_date"]
     sector: ["sector", "industry"]
+    old_rating: ["old_rating", "previous_rating", "from_rating"]
+    new_rating: ["new_rating", "rating_new", "to_rating"]
+    agency: ["agency", "rating_agency"]
+    issue_size_cr: ["issue_size_cr", "issue_size", "size_cr", "amount_issued_cr"]
+    face_value: ["face_value", "fv", "denomination"]
+    frequency: ["frequency", "coupon_frequency", "freq"]
+    day_count: ["day_count", "daycount", "day_count_convention"]

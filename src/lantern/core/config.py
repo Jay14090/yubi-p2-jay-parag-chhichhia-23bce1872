@@ -79,6 +79,13 @@ class IngestConfig(_Strict):
     max_clean_price: float = Field(gt=0)
     max_coupon_rate: float = Field(gt=0)
     quarantine_file: str
+    price_yield_conflict: float = Field(gt=0)
+    default_sector: str
+    default_seniority: Literal["senior", "subordinated"]
+    default_secured: bool
+    default_issue_size_cr: float = Field(gt=0)
+    default_notional_cr: float = Field(gt=0)
+    default_agency: str
     column_aliases: dict[str, list[str]]
 
 
