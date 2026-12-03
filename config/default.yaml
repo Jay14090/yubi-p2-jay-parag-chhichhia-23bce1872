@@ -79,3 +79,95 @@ ingest:
     face_value: ["face_value", "fv", "denomination"]
     frequency: ["frequency", "coupon_frequency", "freq"]
     day_count: ["day_count", "daycount", "day_count_convention"]
+
+# Synthetic market generator (lantern synth). Dynamics deliberately differ from the model:
+# smooth tenor curves, fat-tailed issuer jumps, regime switching and a nonlinear liquidity
+# premium, so evaluation does not test the model on its own assumptions.
+synth:
+  n_bonds: 1500
+  n_issuers: 250
+  start_date: "2024-07-01"
+  n_days: 520                       # business days
+  sectors: ["NBFC", "Banking", "PSU", "Power", "Infrastructure", "Housing Finance",
+            "Manufacturing", "Telecom", "Real Estate", "Pharma", "Metals", "Consumer"]
+  bucket_weights: {AAA: 0.24, AA: 0.34, A: 0.20, BBB: 0.13, HY: 0.09}
+  bonds_per_issuer_pareto: 1.4
+  tenor_years: [1, 15]
+  frequency_weights: {"1": 0.50, "2": 0.33, "4": 0.12, "12": 0.05}
+  zero_share: 0.05
+  amortizing_share: 0.05
+  day_count_weights: {"ACT/ACT-ICMA": 0.40, "ACT/365F": 0.40, "30/360": 0.10,
+                      "ACT/360": 0.05, "30E/360": 0.05}
+  bdc_weights: {following: 0.6, modified_following: 0.3, preceding: 0.05, unadjusted: 0.05}
+  subordinated_share: 0.15
+  secured_share: 0.5
+  issue_size_cr_lognormal: [5.3, 1.0]     # log-mean, log-sd of issue size in crore
+  curve:
+    mean_betas: [0.0700, -0.0120, 0.0090, 0.0060]
+    taus: [1.8, 9.0]
+    ar_phi: 0.995
+    daily_vol_bps: [2.0, 2.5, 4.0, 4.0]
+    policy_jump_prob: 0.004
+    policy_jump_bps: 25.0
+    quote_tenors: [0.25, 0.5, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 20, 30]
+    quote_frequency: 2
+    quote_noise_bps: 1.0
+  spreads:
+    bucket_base_bps: {AAA: 60, AA: 105, A: 185, BBB: 310, HY: 620}
+    notch_step_bps: 18.0
+    tenor_curvature: {AAA: 0.45, AA: 0.55, A: 0.65, BBB: 0.75, HY: 0.5}
+    market_phi: 0.995
+    market_vol_bps: {AAA: 1.2, AA: 1.6, A: 2.4, BBB: 3.5, HY: 7.0}
+    market_common_corr: 0.7
+    sector_phi: 0.99
+    sector_vol_bps: 1.5
+    issuer_phi: 0.995
+    issuer_vol_bps: 1.2
+    issuer_jump_prob: 0.002
+    issuer_jump_t_dof: 3.0
+    issuer_jump_scale_bps: 25.0
+    subordinated_bps: 45.0
+    unsecured_bps: 15.0
+    size_coef_bps: 12.0              # premium = coef * (ref_size / size)^0.35
+    size_ref_cr: 500.0
+    zero_coupon_bps: 8.0
+    amortizing_bps: 6.0
+    bond_idio_sd_bps: 12.0
+    liquidity_bps: 35.0              # premium = liquidity_bps * exp(-3 * activity / max_activity)
+  regimes:
+    stress_entry_prob: 0.003
+    stress_exit_prob: 0.03
+    stress_vol_multiplier: 2.5
+    stress_liquidity_multiplier: 0.6
+    sector_episode_day: 0.62         # fraction of the horizon
+    sector_episode_sector: "NBFC"
+    sector_episode_bps: 140.0
+    sector_episode_ramp_days: 15
+    sector_episode_decay: 0.985
+    sector_episode_liquidity: 0.35
+  ratings:
+    downgrade_prob_annual: {AAA: 0.02, AA: 0.05, A: 0.08, BBB: 0.12, HY: 0.15}
+    upgrade_prob_annual: {AAA: 0.0, AA: 0.04, A: 0.05, BBB: 0.05, HY: 0.06}
+    multi_notch_prob: 0.15
+    jump_bps_per_notch: 30.0
+    default_prob_annual_hy: 0.02
+    recovery_price: 35.0
+    agencies: ["CRISIL", "ICRA", "CARE", "India Ratings"]
+  trading:
+    trades_per_day: 60.0
+    activity_lognormal_sd: 1.6
+    size_elasticity: 0.5
+    on_the_run_days: 90
+    on_the_run_boost: 2.5
+    rating_activity: {AAA: 1.4, AA: 1.1, A: 0.8, BBB: 0.6, HY: 0.4}
+    institutional_share: 0.6
+    institutional_cr_lognormal: [1.6, 0.6]
+    retail_cr_lognormal: [-2.3, 0.8]
+    noise_a_bps2: 16.0
+    noise_c_bps2: 120.0
+    noise_beta: 0.6
+    outlier_prob: 0.004
+    outlier_bps: [150.0, 600.0]
+    price_only_share: 0.15
+    yield_only_share: 0.10
+  showcase_bonds: 40

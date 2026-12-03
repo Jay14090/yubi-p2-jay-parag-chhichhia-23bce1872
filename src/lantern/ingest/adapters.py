@@ -104,7 +104,7 @@ def _parse_schedule(value: Any) -> tuple[tuple[Any, float], ...]:
     return tuple((parse_date(d), float(x)) for d, x in items)
 
 
-def _truthy(value: Any) -> bool:
+def _as_bool(value: Any) -> bool:
     return str(value).strip().lower() in ("1", "true", "yes", "y", "secured")
 
 
@@ -198,7 +198,7 @@ def _load_bonds(
                     or None,
                     "step_schedule": tuple(CouponStep(date=d, rate=r) for d, r in steps) or None,
                     "seniority": str(row["seniority"]).lower(),
-                    "secured": _truthy(row["secured"]),
+                    "secured": _as_bool(row["secured"]),
                     "issue_size_cr": float(row["issue_size_cr"]),
                     "currency": str(row["currency"]),
                 }
