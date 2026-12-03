@@ -9,6 +9,7 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
 |---|-------|-----------|---------|------------|
 | 1 | 2 pricing | QuantLib oracle (`test_end_of_month_parity`) | End-of-month schedule rule written from memory of older QuantLib: intermediate dates snapped to the last business day of the month | 42cffaa |
 | 2 | 2 pricing | QuantLib oracle (same test, next Hypothesis example) | Short-stub reference start computed as `adjust(end - tenor)`, ignoring the end-of-month rule | 42cffaa |
+| 3 | 5 curve | Measurement against synthetic truth | First curve fitter refitted all six NSS parameters every day: 72 ms/day and decay parameters jumping by ~3 years day to day | 920e93a |
 
 ## Incident details
 
@@ -39,3 +40,18 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
   month.
 - **Fix:** `stub_reference_start` now takes the end-of-month flag and follows calendar
   advancement semantics.
+
+### 3. Daily full NSS refit: slow and unstable
+
+- **Generated:** \`fit_curve\` ran bounded nonlinear least squares over all six NSS
+  parameters every day with a numerical Jacobian, warm-started from the previous day.
+- **Symptom:** fitting 520 sample days took 37.5 s (72 ms/day), a third of the whole run
+  budget, and the median day-to-day change in \`tau2\` was 3.4 years even though zero rates
+  matched the truth to about 0.5 bp.
+- **Root cause:** NSS decay parameters are weakly identified, so a warm start does not
+  stop them wandering along a flat ridge of the objective, and every wander costs many
+  function evaluations.
+- **Fix:** daily Gauss-Newton on the four betas with an analytic par-yield Jacobian, decay
+  parameters held; full refit every 20 business days or when the quick fit is rejected.
+  Result: 1.9 s for 520 days, zero-rate error versus truth unchanged or better (max 1.5 bp
+  instead of 3.1 bp at 5y), decay parameters piecewise constant. (920e93a)

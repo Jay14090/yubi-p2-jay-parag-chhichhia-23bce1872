@@ -70,3 +70,27 @@ def par_yields(
         owner, weights=weights * discount(betas, taus, times), minlength=len(tenors)
     )
     return np.asarray((1.0 - discount(betas, taus, tenors)) / annuity)
+
+
+def par_yields_and_jacobian(
+    betas: FloatArray, taus: tuple[float, float], tenors: FloatArray, frequency: int
+) -> tuple[FloatArray, FloatArray]:
+    """Par yields and their analytic Jacobian with respect to the four betas.
+
+    With ``dDF(t)/db_j = -t L_j(t) DF(t)`` and annuity ``A = sum_k w_k DF(t_k)``:
+    ``dpar/db_j = [T L_j(T) DF(T) + par * sum_k w_k t_k L_j(t_k) DF(t_k)] / A``.
+    """
+    tenors = np.asarray(tenors, dtype=np.float64)
+    times, weights, owner = par_grid(tenors, frequency)
+    load_k = loadings(times, *taus)
+    df_k = np.exp(-(load_k @ betas) * times)
+    load_t = loadings(tenors, *taus)
+    df_t = np.exp(-(load_t @ betas) * tenors)
+    n = len(tenors)
+    annuity = np.bincount(owner, weights=weights * df_k, minlength=n)
+    par = (1.0 - df_t) / annuity
+    jac = np.empty((n, 4))
+    for j in range(4):
+        dsum = np.bincount(owner, weights=weights * times * load_k[:, j] * df_k, minlength=n)
+        jac[:, j] = (tenors * load_t[:, j] * df_t + par * dsum) / annuity
+    return np.asarray(par), jac

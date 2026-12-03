@@ -80,6 +80,23 @@ ingest:
     frequency: ["frequency", "coupon_frequency", "freq"]
     day_count: ["day_count", "daycount", "day_count_convention"]
 
+curve:
+  quote_type: "par"                 # par | zero (continuously compounded zero rates)
+  quote_frequency: 2                # coupon frequency of par quotes (equally spaced grid)
+  tau_bounds: [0.05, 30.0]
+  min_tau_gap: 0.5                  # NSS humps closer than this are not identified: use NS
+  max_condition: 1.0e10             # Jacobian condition number above which NSS falls back to NS
+  max_rmse_bps: 15.0                # fits worse than this are rejected
+  noise_floor_bps: 0.5              # floor on the residual sigma used for parameter covariance
+  min_quotes_nss: 6
+  min_quotes_ns: 4
+  max_tenor_check: 50.0             # forward rates must stay non-negative out to this tenor
+  on_failure: "carry_forward"       # carry_forward | raise
+  refit_taus_every: 20              # business days between full refits of decay parameters
+  refit_rmse_bps: 3.0               # a betas-only fit worse than this triggers a full refit
+  max_gauss_newton: 20
+  gradient_step: 1.0e-5
+
 # Synthetic market generator (lantern synth). Dynamics deliberately differ from the model:
 # smooth tenor curves, fat-tailed issuer jumps, regime switching and a nonlinear liquidity
 # premium, so evaluation does not test the model on its own assumptions.
