@@ -1,0 +1,132 @@
+"""Whole-pipeline invariants: snapshot, fit, calibrate and value, end to end."""
+
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from lantern.core.config import LanternConfig
+from lantern.core.dates import to_days
+from lantern.ingest.adapters import load_market
+from lantern.valuation import value_as_of
+
+
+def _as_of(data_dir: Path) -> int:
+    days = pd.to_datetime(pd.read_csv(data_dir / "trades.csv")["ts"]).dt.date.unique()
+    return to_days(sorted(days)[int(len(days) * 0.85)])
+
+
+def _copy(src: Path, dst: Path) -> Path:
+    shutil.copytree(src, dst)
+    return dst
+
+
+def _value(data_dir: Path, cfg: LanternConfig, as_of: int) -> pd.DataFrame:
+    return value_as_of(load_market(data_dir, cfg), cfg, as_of)
+
+
+@pytest.fixture(scope="module")
+def baseline(small_market: Path, small_cfg: LanternConfig) -> tuple[int, pd.DataFrame]:
+    as_of = _as_of(small_market / "data")
+    return as_of, _value(small_market / "data", small_cfg, as_of)
+
+
+def test_appending_future_records_changes_nothing(
+    tmp_path: Path, small_market: Path, small_cfg: LanternConfig, baseline: tuple[int, pd.DataFrame]
+) -> None:
+    """INV-2 (full pipeline): valuations as of t are byte-identical after appending trades,
+    curve quotes, rating actions and a newly issued bond, all dated after t."""
+    as_of, before = baseline
+    d = _copy(small_market / "data", tmp_path / "future")
+    t_date = dt.date(1970, 1, 1) + dt.timedelta(days=as_of)
+    later = [t_date + dt.timedelta(days=k) for k in range(1, 40)]
+    rng = np.random.default_rng(0)
+
+    trades = pd.read_csv(d / "trades.csv", dtype=str)
+    extra = trades.sample(300, random_state=1).copy()
+    extra["ts"] = [f"{later[int(k)]}T11:00:00+05:30" for k in rng.integers(0, 39, 300)]
+    extra["price"] = (pd.to_numeric(extra["price"]) * 0.7).round(4).astype(str)
+    extra["yield"] = ""
+    extra["trade_id"] = [f"future{k}" for k in range(300)]
+    pd.concat([trades, extra]).to_csv(d / "trades.csv", index=False)
+
+    curve = pd.read_csv(d / "curve.csv")
+    shifted = curve[curve["date"] == curve["date"].max()].copy()
+    for k, day in enumerate(later[:10]):
+        block = shifted.copy()
+        block["date"] = str(day)
+        block["yield"] = block["yield"] + 1.0 + 0.1 * k
+        curve = pd.concat([curve, block])
+    curve.to_csv(d / "curve.csv", index=False)
+
+    ratings = pd.read_csv(d / "ratings.csv")
+    bonds = pd.read_csv(d / "bonds.csv", dtype=str)
+    issuer = bonds["issuer_id"].iloc[0]
+    ratings = pd.concat(
+        [
+            ratings,
+            pd.DataFrame(
+                [
+                    {
+                        "date": str(later[2]),
+                        "issuer_id": issuer,
+                        "old_rating": bonds["rating"].iloc[0],
+                        "new_rating": "BB",
+                        "agency": "CRISIL",
+                    }
+                ]
+            ),
+        ]
+    )
+    ratings.to_csv(d / "ratings.csv", index=False)
+
+    new_bond = bonds.iloc[[0]].copy()
+    new_bond["isin"] = "INE99Z999999"
+    new_bond["issuer_id"] = "ISSNEW"
+    new_bond["sector"] = "Brand New Sector"
+    new_bond["issue_date"] = str(later[5])
+    pd.concat([bonds, new_bond]).to_csv(d / "bonds.csv", index=False)
+
+    after = _value(d, small_cfg, as_of)
+    pd.testing.assert_frame_equal(before, after, check_exact=True)
+
+
+def test_runs_are_byte_identical(
+    small_market: Path, small_cfg: LanternConfig, baseline: tuple[int, pd.DataFrame]
+) -> None:
+    """INV-1: same data, config and seed give byte-identical valuations."""
+    as_of, first = baseline
+    second = _value(small_market / "data", small_cfg, as_of)
+    digest = [hashlib.sha256(f.to_csv(index=False).encode()).hexdigest() for f in (first, second)]
+    assert digest[0] == digest[1]
+
+
+def test_row_order_and_isin_labels_do_not_matter(
+    tmp_path: Path, small_market: Path, small_cfg: LanternConfig, baseline: tuple[int, pd.DataFrame]
+) -> None:
+    """INV-10 (full pipeline): shuffling every input file's rows and relabelling ISINs
+    leaves every valuation number unchanged."""
+    as_of, before = baseline
+    d = _copy(small_market / "data", tmp_path / "shuffled")
+    bonds = pd.read_csv(d / "bonds.csv", dtype=str)
+    relabel = {isin: f"XS{k:010d}" for k, isin in enumerate(bonds["isin"])}
+    for name in ("bonds", "trades", "curve", "ratings"):
+        frame = pd.read_csv(d / f"{name}.csv", dtype=str)
+        if "isin" in frame:
+            frame["isin"] = frame["isin"].map(relabel)
+        frame.sample(frac=1.0, random_state=7).to_csv(d / f"{name}.csv", index=False)
+    after = _value(d, small_cfg, as_of)
+    after["isin"] = after["isin"].map({v: k for k, v in relabel.items()})
+    after = after.sort_values("isin").reset_index(drop=True)
+    ref = before.sort_values("isin").reset_index(drop=True)
+    numeric = ref.select_dtypes(include=[np.number]).columns
+    pd.testing.assert_frame_equal(
+        ref[numeric], after[numeric], check_exact=False, rtol=1e-9, atol=1e-9
+    )
+    assert (ref["confidence_grade"] == after["confidence_grade"]).all()
