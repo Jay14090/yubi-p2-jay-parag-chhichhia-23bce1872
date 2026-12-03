@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from lantern.calendar.business import BusinessCalendar, load_calendar
-from lantern.core.dates import from_days, to_days
+from lantern.core.dates import to_days
 from lantern.core.errors import ConventionError, DataError
 
 
@@ -54,7 +54,7 @@ def test_vectorised_matches_scalar(cal: BusinessCalendar) -> None:
 
 
 def test_end_of_month(cal: BusinessCalendar) -> None:
-    assert from_days(cal.end_of_month(d(2026, 8, 10))) == dt.date(2026, 8, 28)
+    assert cal.end_of_month(d(2026, 8, 10)) == d(2026, 8, 28)
     assert cal.is_end_of_month(d(2026, 8, 28))
     assert not cal.is_end_of_month(d(2026, 8, 27))
 

@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-from lantern.core.dates import days_in_month, from_days, month_length, to_days, ymd
+from lantern.core.dates import days_in_month, from_days, to_days, ymd
 from lantern.core.errors import ConventionError, DataError
 
 _RANGE_START = to_days(dt.date(1950, 1, 1))
@@ -124,13 +124,9 @@ class BusinessCalendar:
 
     def end_of_month(self, day: int) -> int:
         """Last business day of the month containing ``day``."""
-        y, m, _ = (int(v[0]) for v in ymd(np.array([day])))
-        last = to_days(dt.date(y, m, days_in_month(y, m)))
+        d = from_days(day)
+        last = to_days(d.replace(day=days_in_month(d.year, d.month)))
         return self.adjust(last, "preceding")
-
-    def month_end_days(self, days: IntArray) -> IntArray:
-        _, _, dom = ymd(days)
-        return np.asarray(days, dtype=np.int64) - dom + month_length(days)
 
 
 def load_calendar(path: str | Path, weekend_days: list[int]) -> BusinessCalendar:
