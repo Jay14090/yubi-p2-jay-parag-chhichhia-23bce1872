@@ -46,6 +46,8 @@ def conformal_quantile(scores: FloatArray, level: float) -> float:
     if n == 0:
         return math.inf
     k = math.ceil((n + 1) * level - 1e-12)
+    if k <= 0:
+        return 0.0
     return math.inf if k > n else float(s[k - 1])
 
 
@@ -147,6 +149,21 @@ class Calibrator:
         """(n, L) multipliers for points in the given groups."""
         t = self.tables(levels, mondrian)
         return np.asarray(t[:, np.asarray(band), np.asarray(bucket)].T)
+
+    def score_cdf(
+        self, score: FloatArray, band: IntArray, bucket: IntArray, mondrian: bool = True
+    ) -> FloatArray:
+        """Empirical CDF of the (group's) calibration scores at ``score``, for PIT values."""
+        if not mondrian:
+            ref = np.sort(self.scores)
+            return np.searchsorted(ref, score, side="right") / (len(ref) + 1.0)
+        out = np.empty(len(score))
+        for g, r in self.stats:
+            sel = (band == g) & (bucket == r)
+            if sel.any():
+                ref = np.sort(self._group_scores(g, r))
+                out[sel] = np.searchsorted(ref, score[sel], side="right") / (len(ref) + 1.0)
+        return out
 
 
 @dataclass
