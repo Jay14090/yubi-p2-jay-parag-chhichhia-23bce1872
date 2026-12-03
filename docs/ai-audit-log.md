@@ -12,6 +12,7 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
 | 3 | 5 curve | Measurement against synthetic truth | First curve fitter refitted all six NSS parameters every day: 72 ms/day and decay parameters jumping by ~3 years day to day | 920e93a |
 | 4 | 6 state space | Unit test (`test_noise_curve_recovers_size_dependence`) | Noise curve fitted with a variance-matched Student-t likelihood overstated the noise variance by about 37% on Gaussian data | 1808cc4 |
 | 5 | 7 ML layer | Hypothesis property test (`test_prior_is_monotone_in_rating`) | Monotone-constrained gradient boosting with absolute-error loss was not monotone in rating | c78b87f |
+| 6 | 8 calibration | Statistical test (`test_aci_recovers_coverage_after_shift`) | ACI took one step per daily batch with a per-observation step size, so coverage took ~100 days to recover after a shift | 674ace9 |
 
 ## Incident details
 
@@ -90,3 +91,18 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
 - **Fix:** squared-error loss with targets winsorised at the 1%/99% quantiles for
   robustness, and a config validator that rejects monotone constraints with any other loss.
   The property test now passes on 50 random cases per run. (c78b87f)
+
+### 6. ACI stepped once per day with a per-observation step size
+
+- **Generated:** the adaptive conformal update applied
+  `alpha += gamma * (alpha_target - mean miss rate of the day)` once per daily batch of
+  trades, with `gamma = 0.005` taken from the per-observation setting of Gibbs and Candes.
+- **Symptom:** after errors were scaled up 1.7x mid-stream, ACI's coverage at the 90% level
+  over the rest of the stream was 84.1% instead of about 90%; static conformal sat near 76%.
+  The level moved by about 0.0008 per day, so recovery took on the order of 100 trading days.
+- **Root cause:** the step size in ACI is per observation. Averaging a day's misses and
+  taking a single step divided the effective learning rate by the number of trades per day
+  (about 60 here).
+- **Fix:** one step per observation, applied together for the batch:
+  `alpha += gamma * sum_i (alpha_target - miss_i)`. Post-shift coverage is now within 3
+  points of target in the test. (674ace9)

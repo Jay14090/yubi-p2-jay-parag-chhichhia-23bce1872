@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
+import numpy as np
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -203,6 +204,58 @@ class MLConfig(_Strict):
     random_state: int
 
 
+class ACIConfig(_Strict):
+    gamma: float = Field(gt=0, lt=1)
+    max_level: float = Field(gt=0, lt=1)
+    min_level: float = Field(gt=0, lt=1)
+
+
+class GradeRule(_Strict):
+    grade: str
+    max_width_bps: float = Field(gt=0)
+    min_effective_obs: float = Field(ge=0)
+
+
+class FlagConfig(_Strict):
+    own_recent_days: int = Field(gt=0)
+    issuer_recent_days: int = Field(gt=0)
+    rating_action_days: int = Field(gt=0)
+
+
+class ComparablesConfig(_Strict):
+    max_count: int = Field(ge=0)
+    window_days: int = Field(gt=0)
+
+
+class CalibrationConfig(_Strict):
+    levels: list[float]
+    headline_level: float
+    staleness_edges_days: list[float]
+    min_group_size: int = Field(gt=0)
+    aci: ACIConfig
+    grades: list[GradeRule]
+    flags: FlagConfig
+    comparables: ComparablesConfig
+
+    @model_validator(mode="after")
+    def _check(self) -> CalibrationConfig:
+        lv = self.levels
+        if not lv or lv != sorted(lv) or len(set(lv)) != len(lv) or lv[0] <= 0 or lv[-1] >= 1:
+            raise ValueError("levels must be distinct, increasing and inside (0, 1)")
+        if self.headline_level not in lv:
+            raise ValueError("headline_level must be one of levels")
+        edges = self.staleness_edges_days
+        if edges != sorted(edges) or any(e <= 0 for e in edges):
+            raise ValueError("staleness_edges_days must be positive and increasing")
+        if not self.grades or not np.isinf(self.grades[-1].max_width_bps):
+            raise ValueError("the last grade rule must accept any width (max_width_bps: .inf)")
+        if self.grades[-1].min_effective_obs != 0:
+            raise ValueError("the last grade rule must accept any evidence (min_effective_obs: 0)")
+        if not self.aci.min_level < min(lv) or not max(lv) < self.aci.max_level:
+            raise ValueError("ACI level bounds must bracket the configured levels")
+        return self
+
+
 class SynthCurveConfig(_Strict):
     mean_betas: list[float]
     taus: tuple[float, float]
@@ -316,6 +369,7 @@ class LanternConfig(_Strict):
     state_space: StateSpaceConfig
     splits: SplitsConfig
     ml: MLConfig
+    calibration: CalibrationConfig
     synth: SynthConfig
 
     def hash(self) -> str:
