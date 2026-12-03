@@ -68,6 +68,11 @@ class FilterRun:
     clipped: int = 0
     tracked: dict[int, list[tuple[int, float, float]]] = field(default_factory=dict)
     final: SpreadFilter | None = None
+    book: RatingBook | None = None
+    last_day: int | None = None
+    ratings_applied: int = 0
+    last_trade: IntArray | None = None
+    trade_count: IntArray | None = None
 
     def predictive(self, noise: NoiseCurve, size_cr: FloatArray) -> tuple[FloatArray, FloatArray]:
         """Mean and variance of a trade of the given size in each predicted bond."""
@@ -200,5 +205,6 @@ def run_filter(
             for j, bnd in enumerate(tracked.tolist()):
                 run.tracked[bnd].append((d, float(t_mean[j] + t_b[j]), float(t_var[j] + t_v[j])))
         prev = d
-    run.final = flt
+    run.final, run.book, run.last_day, run.ratings_applied = flt, book, prev, rating_pos
+    run.last_trade, run.trade_count = last_trade, count
     return run
