@@ -78,7 +78,7 @@ to those residuals (winsorised at 1%/99%, squared loss). Its prediction is m_i i
 pass. Constraints: rating +1, subordinated +1, secured -1, log issue size -1.
 
 **Scale model.** sigma_hat = max(g(features), 0.25 * model_sd), where g is a monotone HGB fitted
-to absolute training errors on log model sd (+1), log staleness (+1), issuer staleness,
+to absolute training errors on log model sd (+1), log staleness (+1), log issuer staleness (+1),
 trade count, size, rating and tenor.
 
 Reported market levels are made non-decreasing across rating buckets at each node by

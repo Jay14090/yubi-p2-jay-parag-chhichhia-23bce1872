@@ -164,6 +164,7 @@ ml:
     monotone:
       log_model_sd: 1
       log_staleness: 1
+      log_issuer_staleness: 1
     floor_ratio: 0.25                  # scale never below this fraction of the model sd
   random_state: 7
 

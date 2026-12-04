@@ -24,7 +24,10 @@ named by a test docstring and that every ID a test names is listed here.
 ## Notes on scope
 
 - **INV-7** holds for the filter's predictive variance and for the conformal multipliers by
-  construction. The reported 90% width can still fall between two dates if the adaptive
+  construction, and the scale model is monotone in both own and issuer staleness. Over 30
+  days without trades, 97% of the sample's bands widen; the rest narrow by at most about
+  10 bps because maturity roll-down shortens tenor and duration (a change in the bond, not
+  in information; `tests/edge/test_pipeline_edges.py`). The reported 90% width can still fall between two dates if the adaptive
   (ACI) level moves down. That is ACI working as designed, and it happens only when
   observed trades are being covered more often than the target.
 - **INV-8** is stated for posterior variance. A trade can still move another bond's *mean*

@@ -5,7 +5,8 @@ Status: accepted
 ## Decision
 The structural prior (bond-effect prior mean) and the conformal scale model use
 `HistGradientBoostingRegressor` with monotone constraints: rating +1, subordinated +1,
-secured -1, log issue size -1 for the prior; model sd and staleness +1 for the scale.
+secured -1, log issue size -1 for the prior; model sd, own staleness and issuer staleness
+  +1 for the scale.
 
 ## Rationale
 - One fewer native dependency in the image; scikit-learn is already needed. The data are
