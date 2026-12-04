@@ -27,6 +27,12 @@ three times the history, and the ordering against every baseline holds.
 | 137 of 874 bands narrowed after 30 quiet days (scale model free in issuer staleness) | monotone +1 constraint | `fix(ml): scale model monotone in issuer staleness` |
 | One tenor node, a zero tenor, inverted or non-positive hyperparameter bounds and out-of-bounds initial values validated | validator rejects them | `fix(config): reject single or non-positive tenor nodes and inconsistent bounds` |
 | The Docker runtime venv pointed at the builder's editable source | `uv sync --no-editable` | `fix(docker): install the package non-editable and ship the sample truth` |
+| Live valuation crashed when an ACI level reached its clip (infinite conformal multiplier) | one finite rule for infinite multipliers | `fix(valuation): one finite rule for infinite conformal multipliers` |
+| A bond master carrying the current rating leaked it into earlier dates | seed each bond from the rating before its issuer's first action | `fix(ingest): seed bond ratings from the issuer's first rating action` |
+| A trade tape mixing naive and offset timestamps aborted the load (found by the fuzz test) | cell-by-cell parse for mixed columns | `fix(ingest): parse trade tapes that mix naive and offset timestamps` |
+| GBM baseline intervals used in-sample residuals, understating its coverage | calibration-block residuals | `fix(baselines): GBM Gaussian band from calibration-block residuals` |
+| Text outputs had CRLF line endings on Windows, breaking byte-identity across OSes | `newline="
+"` on every text write | `fix(output): write text outputs with LF line endings on every OS` |
 
 ## Hostile input
 
@@ -35,5 +41,5 @@ three times the history, and the ordering against every baseline holds.
   quarantines or raises a typed error; accepted trades are always finite and refer to known
   bonds.
 - `tests/unit/test_config.py`: twelve adversarial configurations are rejected.
-- `tests/edge/`: pricing edge cases, a market with no trades for 30 days, and a
-  single-bond issuer alone in a new sector.
+- `tests/edge/`: pricing edge cases, a market with no trades for 30 days, a
+  single-bond issuer alone in a new sector, and an issuer default.
