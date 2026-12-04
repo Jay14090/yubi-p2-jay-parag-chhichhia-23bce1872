@@ -55,6 +55,6 @@ Limits: Mondrian HY coverage 0.78 (calibration-to-test drift breaks exchangeabil
 
 ## 8. AI Assistance Audit Log
 
-Claude Code assisted with code, tests and docs; every change was checked against tests, QuantLib and hidden truth. `docs/ai-audit-log.md` records seven real incidents, e.g.:
+Claude Code assisted with code, tests and docs; every change was checked against tests, QuantLib and hidden truth. `docs/ai-audit-log.md` records eleven real incidents, e.g.:
 - **ACI** stepped once per daily batch, cutting the learning rate about 60-fold (about 100-day recovery). Fixed: per-observation steps, with a test.
 - **Absolute-error loss** silently broke HGB monotone constraints (scikit-learn re-estimates leaves). Fixed: squared loss on winsorised targets; the config validator rejects the combination.
