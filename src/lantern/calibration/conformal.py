@@ -10,7 +10,10 @@ If ``k > n`` no finite interval has the guarantee and ``q = inf``.
 
 Mondrian: the same construction within each group (staleness band x rating bucket) gives
 the guarantee conditionally on the group. Groups with fewer than ``min_group_size`` scores
-back off to the staleness band (all ratings), then to all scores; the back-off is reported.
+back off to their rating bucket (all staleness bands), then to the staleness band (all
+ratings), then to all scores; the back-off is reported. Rating comes first because score
+scale differs most across ratings (high-yield errors are larger relative to the model's
+sd), while the scale model already absorbs most of the staleness effect.
 Multipliers are then made non-decreasing in staleness within each rating bucket (so a staler
 bond never gets a narrower band, INV-7) and non-decreasing in level (nesting, INV-6). Taking
 maxima only enlarges intervals, so it preserves the guarantees.
@@ -59,7 +62,7 @@ def staleness_band(staleness: FloatArray, edges: list[float]) -> IntArray:
 @dataclass(frozen=True)
 class GroupStats:
     n: int
-    source: str  # "group", "staleness" or "global"
+    source: str  # "group", "rating", "staleness" or "global"
 
 
 @dataclass
@@ -103,9 +106,12 @@ class Calibrator:
         for g in range(n_bands):
             for r in range(n_buckets):
                 n_g = int(np.sum((cal.band == g) & (cal.bucket == r)))
+                n_r = int(np.sum(cal.bucket == r))
                 n_s = int(np.sum(cal.band == g))
                 if n_g >= cfg.min_group_size:
                     cal.stats[(g, r)] = GroupStats(n_g, "group")
+                elif n_r >= cfg.min_group_size:
+                    cal.stats[(g, r)] = GroupStats(n_r, "rating")
                 elif n_s >= cfg.min_group_size:
                     cal.stats[(g, r)] = GroupStats(n_s, "staleness")
                 else:
@@ -120,6 +126,8 @@ class Calibrator:
         source = self.stats[(g, r)].source
         if source == "group":
             return np.asarray(self.scores[(self.band == g) & (self.bucket == r)])
+        if source == "rating":
+            return np.asarray(self.scores[self.bucket == r])
         if source == "staleness":
             return np.asarray(self.scores[self.band == g])
         return self.scores
