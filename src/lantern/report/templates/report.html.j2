@@ -133,7 +133,7 @@ pre { background:var(--soft); padding:10px; border-radius:6px; overflow:auto; ma
 
 <section id="stress">
   <h2>Stress scenarios</h2>
-  <p class="note">Each scenario changes the observed market from a start day ten trading days into the test block; the model is refitted with the base hyperparameters and both calibrations are scored after the start.</p>
+  <p class="note">Each scenario changes the observed market from a start day ten trading days into the test block; the model is refitted with the base hyperparameters and both calibrations are scored after the start. The grey dashed line is the unstressed model's static coverage over the same weeks, so the gap between it and the red line is the scenario's own effect; the rest is drift already present in the test block. Rate scenarios move the curve and trade yields together, so spreads, and coverage, are unaffected: the expected result for a spread model with a daily curve.</p>
   {% if stress %}
   <table><tr><th>scenario</th><th>start</th><th>static cover 90</th><th>ACI cover 90</th><th>static width</th><th>ACI width</th><th>MAE after</th></tr>
   {% for s in stress %}{% set r = s.result %}<tr><td>{{ s.name }}</td><td>{{ r.start }}</td><td>{{ fmt(r.lantern_mondrian.post_coverage_90.coverage, 3) }}</td><td>{{ fmt(r.lantern_aci.post_coverage_90.coverage, 3) }}</td><td>{{ fmt(r.lantern_mondrian.post_mean_width_90, 1) }}</td><td>{{ fmt(r.lantern_aci.post_mean_width_90, 1) }}</td><td>{{ fmt(r.lantern_mondrian.post_mae) }}</td></tr>{% endfor %}</table>

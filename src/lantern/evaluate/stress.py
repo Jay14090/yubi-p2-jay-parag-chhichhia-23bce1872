@@ -28,7 +28,7 @@ from lantern.core.config import LanternConfig
 from lantern.core.dates import from_days
 from lantern.core.snapshot import MarketData
 from lantern.evaluate import metrics
-from lantern.evaluate.backtest import run_backtest
+from lantern.evaluate.backtest import Backtest, run_backtest
 from lantern.ingest.adapters import IngestResult
 from lantern.model.pipeline import ModelFit, fit_model
 from lantern.pricing import engine
@@ -146,10 +146,19 @@ def build_scenario(ingest: IngestResult, base: ModelFit, name: str) -> Scenario:
 
 
 def run_scenario(
-    ingest: IngestResult, cfg: LanternConfig, base: ModelFit, name: str
+    ingest: IngestResult,
+    cfg: LanternConfig,
+    base: ModelFit,
+    name: str,
+    base_bt: Backtest | None = None,
 ) -> dict[str, Any]:
-    """Refit on the stressed market and compare static and adaptive coverage after the start."""
+    """Refit on the stressed market and compare static and adaptive coverage after the start.
+
+    Weekly coverage of the unstressed static intervals over the same weeks (``base_static``)
+    separates the scenario's effect from drift already present in the test block."""
     sc = build_scenario(ingest, base, name)
+    if base_bt is None:
+        base_bt = run_backtest(base)
     history = base.history if name not in ("rate_shock", "rate_twist") else None
     fit = fit_model(sc.ingest, cfg, history=history, hyper=base.estimate.hyper)
     bt = run_backtest(fit)
@@ -174,11 +183,17 @@ def run_scenario(
         weekly.append(
             {int(w): float(inside[post & (week == w)].mean()) for w in np.unique(week[post])}
         )
+    bt0 = base_bt.test
+    y0 = bt0["z_bps"].to_numpy(dtype=np.float64)
+    m0 = base_bt.methods["lantern_mondrian"]
+    in0 = (y0 >= m0.lo[:, j]) & (y0 <= m0.hi[:, j])
+    week0 = (bt0["day"].to_numpy() - sc.start_day) // 7
     out["weekly_coverage_90"] = [
         {
             "week": w,
             "static": weekly[0][w],
             "adaptive": weekly[1][w],
+            "base_static": float(in0[week0 == w].mean()) if (week0 == w).any() else None,
             "n": int((post & (week == w)).sum()),
         }
         for w in sorted(weekly[0])

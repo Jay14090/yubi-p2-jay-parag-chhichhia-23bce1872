@@ -199,7 +199,7 @@ def run_pipeline(
     t = time.perf_counter()
     if stress:
         for name in scenarios:
-            stress_results[name] = run_scenario(ingest, cfg, fit, name)
+            stress_results[name] = run_scenario(ingest, cfg, fit, name, bt)
     timings["stress"] = time.perf_counter() - t
     timings["total"] = time.perf_counter() - t_all
 

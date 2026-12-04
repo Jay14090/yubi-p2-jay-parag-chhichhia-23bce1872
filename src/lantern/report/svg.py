@@ -31,8 +31,10 @@ def nice_ticks(lo: float, hi: float, n: int = 5) -> list[float]:
 
 
 def _fmt(v: float) -> str:
-    if abs(v) >= 1000 or (v != 0 and abs(v) < 0.01):
-        return f"{v:.3g}"
+    if abs(v) >= 1000:
+        return f"{v:,.0f}"
+    if v != 0 and abs(v) < 0.01:
+        return f"{v:.2g}"
     return f"{v:.2f}".rstrip("0").rstrip(".")
 
 
@@ -214,7 +216,7 @@ class Chart:
         return x0, (x1 if x1 > x0 else x0 + 1.0), y0 - pad, y1 + pad
 
     def render(self) -> str:
-        top, right, bottom, left = 28, 16, 42, 58
+        top, right, bottom, left = (44 if self.legend else 28), 16, 42, 58
         x0, x1, y0, y1 = self._extent()
         f = Frame(left, top, self.width - left - right, self.height - top - bottom, x0, x1, y0, y1)
         out = [
@@ -263,8 +265,8 @@ class Chart:
         lx = left + 8.0
         for label, color in self.legend:
             out.append(
-                f'<rect x="{lx:.0f}" y="{top + 2}" width="10" height="10" '
-                f'fill="{color}"/><text x="{lx + 14:.0f}" y="{top + 11}" class="lg">'
+                f'<rect x="{lx:.0f}" y="24" width="10" height="10" '
+                f'fill="{color}"/><text x="{lx + 14:.0f}" y="33" class="lg">'
                 f"{escape(label)}</text>"
             )
             lx += 22 + 6.5 * len(label)

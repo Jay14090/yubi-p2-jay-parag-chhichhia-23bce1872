@@ -240,6 +240,7 @@ def stress(
 ) -> None:
     """Run stress scenarios and compare static and adaptive conformal coverage."""
     from lantern.app import json_safe
+    from lantern.evaluate.backtest import run_backtest
     from lantern.evaluate.stress import SCENARIOS, run_scenario
     from lantern.ingest.adapters import load_market
     from lantern.model.pipeline import fit_model
@@ -250,7 +251,8 @@ def stress(
         cfg = load_config(config)
         ingest = load_market(data, cfg)
         base = fit_model(ingest, cfg)
-        results = {n: run_scenario(ingest, cfg, base, n) for n in names}
+        base_bt = run_backtest(base)
+        results = {n: run_scenario(ingest, cfg, base, n, base_bt) for n in names}
     except (LanternError, ValueError) as exc:
         console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(code=1) from exc

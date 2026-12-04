@@ -239,6 +239,11 @@ def _stress_charts(results: dict[str, Any]) -> list[dict[str, Any]]:
         xs = [w["week"] for w in weeks]
         chart.add(Line(xs, [w["static"] for w in weeks], PALETTE[1]), "static (Mondrian)")
         chart.add(Line(xs, [w["adaptive"] for w in weeks], PALETTE[0]), "adaptive (ACI)")
+        base = [w.get("base_static") for w in weeks]
+        chart.add(
+            Line(xs, [b if b is not None else float("nan") for b in base], "#9ca3af", dash=True),
+            "static, no stress",
+        )
         chart.add(Rule(y=0.9))
         out.append({"name": name, "chart": chart.render(), "result": r})
     return out
