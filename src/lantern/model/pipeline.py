@@ -219,6 +219,7 @@ def fit_model(
             market_mean,
             until_day=splits.train_end,
             psd_check_every=ss.psd_check_every,
+            vol_scaling=ss.market_vol_scaling,
         )
         n_first = int(np.searchsorted(data.day, splits.train_end, side="right"))
         feats_train = prior_features(
@@ -240,6 +241,7 @@ def fit_model(
         track=track,
         offsets=offsets,
         psd_check_every=ss.psd_check_every,
+        vol_scaling=ss.market_vol_scaling,
     )
     timings["filter"] = time.perf_counter() - t
 

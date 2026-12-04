@@ -143,6 +143,7 @@ class StateSpaceConfig(_Strict):
     noise: NoiseConfig
     robust: RobustConfig
     psd_check_every: int = Field(gt=0)
+    market_vol_scaling: Literal["level", "none"] = "level"
 
     @model_validator(mode="after")
     def _check(self) -> StateSpaceConfig:
