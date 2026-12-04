@@ -192,8 +192,13 @@ def run_pipeline(
         summary["methods"][name]["price"] = price_space(bt, name)
     timings["backtest"] = time.perf_counter() - t
     t = time.perf_counter()
-    live = live_calibration(fit)
-    valuations = value_universe(fit, live)
+    # The evaluation fit withholds cold-start issuers' early trades; the live valuation
+    # refits with every trade, reusing the estimated hyperparameters.
+    live_fit = fit_model(
+        ingest, cfg, history=fit.history, hyper=fit.estimate.hyper, hold_out_cold_start=False
+    )
+    live = live_calibration(live_fit)
+    valuations = value_universe(live_fit, live)
     timings["valuation"] = time.perf_counter() - t
     stress_results = {}
     t = time.perf_counter()

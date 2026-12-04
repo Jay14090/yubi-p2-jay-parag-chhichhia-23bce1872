@@ -299,5 +299,5 @@ def value_as_of(
     snap = snapshot_ingest(ingest, as_of, cfg)
     if snap.market.trades.empty:
         raise DataError(f"no trades on or before the as-of date {from_days(as_of)}")
-    fit = fit_model(snap, cfg)
+    fit = fit_model(snap, cfg, hold_out_cold_start=False)
     return value_universe(fit, live_calibration(fit), as_of, isins)

@@ -26,7 +26,7 @@ Numbers come from `bench/results.json` (sample market, test block). Drills are i
 6. **A bond that has never traded?** Its value is the systematic factors (market, sector,
    issuer) plus the ML prior for its bond effect, with the full prior variance of the bond
    effect: wide intervals, flag `issuer_curve`, `sector_proxy` or `rating_matrix_fallback`
-   (`valuation._flags`). Cold-start issuers: MAE vs truth 12.7 against 19-35 bps for the
+   (`valuation._flags`). Cold-start issuers: MAE vs truth 12.9 against 19-35 bps for the
    baselines.
 7. **An issuer default?** It arrives as a rating action to D: the issuer factor's variance
    jumps by notches x `rating_shock`, the bond moves to the HY market factor from the next

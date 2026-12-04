@@ -2,7 +2,7 @@ IMAGE ?= lantern:local
 OUT ?= $(CURDIR)/out
 UV ?= uv
 
-.PHONY: run run-local test test-fast lint typecheck bench report stress clean
+.PHONY: run run-local test test-fast lint typecheck bench report stress clean coverage
 
 run:  ## THE one command: build the container and run the demo end to end, offline
 	docker build -t $(IMAGE) .
@@ -36,3 +36,6 @@ stress:
 
 clean:
 	rm -rf out .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov
+
+coverage:  ## coverage gate on the numerical core (>= 90%)
+	$(UV) run --frozen pytest --cov=lantern.pricing --cov=lantern.curve --cov=lantern.model --cov=lantern.calibration --cov-report=term --cov-fail-under=90
