@@ -7,6 +7,7 @@ import pytest
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 
+from lantern.bench.bonds import random_bond_terms
 from lantern.core.dates import to_days
 from lantern.core.errors import ConventionError, SolverError
 from lantern.core.tolerances import VECTOR_SCALAR_PARITY
@@ -170,3 +171,42 @@ def test_vectorised_engine_matches_scalar(cases: list[tuple[BondTerms, float, fl
         assert zd[k] == pytest.approx(
             sp.dirty_from_zspread(fs, curve, 0.015), abs=VECTOR_SCALAR_PARITY
         )
+
+
+def test_batch_subset_and_active_set_solver_match_full_batch() -> None:
+    """Restricting a batch to some requests changes nothing for those requests, so the
+    active-set Newton gives the same yields and z-spreads as solving each bond alone."""
+
+    rng = np.random.default_rng(11)
+    terms, yields = random_bond_terms(rng, 400)
+    cfs = [build_cashflows(t, sample_calendar(), "preceding", False) for t in terms]
+    settles = np.array(
+        [int(c.acc_start[0]) + (int(c.maturity) - int(c.acc_start[0])) // 2 for c in cfs]
+    )
+    table = vp.CashflowTable.from_cashflows(cfs)
+    full = vp.prepare(table, np.arange(len(cfs)), settles)
+    rows = np.sort(rng.choice(len(cfs), 120, replace=False))
+    part, flows = full.subset(rows)
+    y = np.asarray(yields)
+    np.testing.assert_array_equal(
+        vp.dirty_from_yield(part, y[rows]), vp.dirty_from_yield(full, y)[rows]
+    )
+    dirty = vp.dirty_from_yield(full, y)
+    solved = vp.yield_from_dirty(full, dirty, 1e-12, 100, (-0.5, 5.0)).require("yield")
+    one_by_one = np.array(
+        [
+            vp.yield_from_dirty(
+                vp.prepare(table, np.array([k]), settles[k : k + 1]),
+                dirty[k : k + 1],
+                1e-12,
+                100,
+                (-0.5, 5.0),
+            ).require("yield")[0]
+            for k in range(0, len(cfs), 37)
+        ]
+    )
+    np.testing.assert_array_equal(solved[::37], one_by_one)
+    zr = np.full(full.amounts.size, 0.06)
+    z = vp.zspread_from_dirty(full, zr, dirty, 1e-12, 100, (-0.5, 5.0)).require("z")
+    np.testing.assert_allclose(vp.dirty_from_zspread(full, zr, z), dirty, atol=1e-8)
+    assert flows.size == part.amounts.size
