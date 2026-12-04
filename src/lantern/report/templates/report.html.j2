@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern report: valuations as of {{ results.valuation.as_of }}</title>
+<style>
+:root { --fg:#111827; --muted:#6b7280; --line:#e5e7eb; --bg:#ffffff; --soft:#f9fafb; --acc:#2563eb; }
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+header { padding:14px 24px; border-bottom:1px solid var(--line); display:flex; gap:24px; align-items:baseline; flex-wrap:wrap; }
+header h1 { font-size:18px; margin:0; }
+header .meta { color:var(--muted); font-size:12px; }
+nav { display:flex; gap:4px; padding:8px 24px; border-bottom:1px solid var(--line); background:var(--soft); flex-wrap:wrap; }
+nav button { border:1px solid var(--line); background:#fff; padding:6px 12px; border-radius:6px; cursor:pointer; font-size:13px; }
+nav button.on { background:var(--acc); color:#fff; border-color:var(--acc); }
+main { padding:16px 24px 48px; }
+section { display:none; } section.on { display:block; }
+h2 { font-size:16px; margin:18px 0 8px; } h3 { font-size:14px; margin:14px 0 6px; }
+p.note { color:var(--muted); max-width:980px; margin:4px 0 10px; }
+table { border-collapse:collapse; font-size:12.5px; margin:6px 0 14px; }
+th, td { border-bottom:1px solid var(--line); padding:4px 8px; text-align:right; white-space:nowrap; }
+th { background:var(--soft); position:sticky; top:0; cursor:default; }
+td:first-child, th:first-child { text-align:left; }
+#utable th { cursor:pointer; }
+.scroll { max-height:620px; overflow:auto; border:1px solid var(--line); border-radius:6px; }
+.grid { display:flex; flex-wrap:wrap; gap:18px; align-items:flex-start; }
+svg.chart { max-width:100%; height:auto; background:#fff; border:1px solid var(--line); border-radius:6px; }
+svg .grid { stroke:#f1f5f9; } svg .ax { stroke:#9ca3af; } svg .tick, svg .lg { font-size:10px; fill:#4b5563; }
+svg .ct { font-size:12px; font-weight:600; fill:#111827; } svg .al { font-size:11px; fill:#374151; }
+.kpi { display:flex; gap:12px; flex-wrap:wrap; margin:8px 0 14px; }
+.kpi div { border:1px solid var(--line); border-radius:8px; padding:8px 12px; min-width:150px; }
+.kpi b { display:block; font-size:18px; } .kpi span { color:var(--muted); font-size:12px; }
+.grade-A { color:#047857; font-weight:600; } .grade-B { color:#2563eb; font-weight:600; }
+.grade-C { color:#b45309; font-weight:600; } .grade-D { color:#b91c1c; font-weight:600; }
+input[type=search], select { padding:6px 8px; border:1px solid var(--line); border-radius:6px; min-width:280px; }
+pre { background:var(--soft); padding:10px; border-radius:6px; overflow:auto; max-height:420px; font-size:12px; }
+.bond { display:none; } .bond.on { display:block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lantern: illiquid bond valuation with calibrated uncertainty</h1>
+  <span class="meta">as of {{ results.valuation.as_of }} &middot; model {{ meta.model_version }} &middot; config {{ meta.config_hash }} &middot; seed {{ meta.seed }} &middot; data {{ meta.first_trade_date }} .. {{ meta.last_trade_date }}</span>
+</header>
+<nav id="tabs">
+  <button data-tab="overview" class="on">Overview</button>
+  <button data-tab="universe">Universe</button>
+  <button data-tab="bonds">Bond drill-down</button>
+  <button data-tab="calibration">Calibration</button>
+  <button data-tab="baselines">Baselines &amp; ablations</button>
+  <button data-tab="stress">Stress</button>
+  <button data-tab="sanity">Synthetic sanity</button>
+  <button data-tab="meta">Run metadata</button>
+</nav>
+<main>
+
+<section id="overview" class="on">
+  {% set lm = bt.methods.lantern_mondrian %}{% set la = bt.methods.lantern_aci %}
+  <div class="kpi">
+    <div><b>{{ results.valuation.n }}</b><span>bonds valued</span></div>
+    <div><b>{{ fmt(lm.spread.mae) }} bps</b><span>test MAE vs next trade</span></div>
+    {% if lm.spread_vs_truth %}<div><b>{{ fmt(lm.spread_vs_truth.mae) }} bps</b><span>test MAE vs hidden truth</span></div>{% endif %}
+    <div><b>{{ fmt(lm.coverage["0.90"].coverage, 3) }}</b><span>90% coverage, Mondrian</span></div>
+    <div><b>{{ fmt(la.coverage["0.90"].coverage, 3) }}</b><span>90% coverage, ACI</span></div>
+    <div><b>{{ fmt(lm.crps_bps) }} bps</b><span>CRPS, Mondrian</span></div>
+    <div><b>{{ bt.n_test }}</b><span>test trades ({{ bt.n_calibration }} calibration scores)</span></div>
+  </div>
+  <p class="note">Every test trade is valued from information available at the previous close; conformal scores come only from the calibration block, which precedes the test block with a purge gap. Coverage is measured against the traded spreads. The ACI row adapts its level online and is the one used for live valuations; the static rows hold the level fixed.</p>
+  <h3>Grades and method flags of today's valuations</h3>
+  <table><tr><th>grade</th>{% for g, n in results.valuation.grades.items() %}<th class="grade-{{ g }}">{{ g }}</th>{% endfor %}</tr>
+  <tr><td>bonds</td>{% for g, n in results.valuation.grades.items() %}<td>{{ n }}</td>{% endfor %}</tr></table>
+  <table><tr><th>flag</th>{% for f in results.valuation.flags %}<th>{{ f }}</th>{% endfor %}</tr>
+  <tr><td>bonds</td>{% for f, n in results.valuation.flags.items() %}<td>{{ n }}</td>{% endfor %}</tr></table>
+  <p class="note">Live interval levels after ACI: {% for x in results.live_levels %}{{ fmt(x, 3) }}{% if not loop.last %}, {% endif %}{% endfor %} (nominal {{ bt.levels|join(", ") }}).</p>
+</section>
+
+<section id="universe">
+  <h2>Universe</h2>
+  <p class="note">Click a column to sort; type to filter by ISIN, issuer, sector, rating, grade or flag. Spreads in bps over the fitted risk-free curve; intervals are 90% (all levels are in valuations.csv).</p>
+  <input type="search" id="q" placeholder="filter...">
+  <div class="scroll"><table id="utable"><thead><tr>{% for c in universe_columns %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in universe_rows %}<tr>{% for v in r %}<td{% if loop.index0 == 11 %} class="grade-{{ v }}"{% endif %}>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+</section>
+
+<section id="bonds">
+  <h2>Bond drill-down</h2>
+  <p class="note">Shaded bands are the filter's predictive 80/90/95% bands for a reference-size trade before conformal calibration (Gaussian), so they show how uncertainty grows between trades and shrinks when the bond or a related bond trades. Dots are trades sized by notional; vertical lines are rating actions{% if has_truth %}; the dashed line is the hidden true latent spread of the synthetic market{% endif %}. The table gives today's calibrated values.</p>
+  <select id="bondsel">{% for d in drilldowns %}<option value="b{{ loop.index0 }}">{{ d.isin }} ({{ d.issuer }}, {{ d.rating }})</option>{% endfor %}</select>
+  {% for d in drilldowns %}
+  <div class="bond{% if loop.first %} on{% endif %}" id="b{{ loop.index0 }}">
+    <div class="grid">{{ d.chart|safe }}{{ d.decomposition|safe }}</div>
+    <table>{% for k, v in d.summary.items() %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}</table>
+    <h3>Top comparable trades (approximate information weights)</h3>
+    <table><tr><th>isin</th><th>date</th><th>spread</th><th>notional (cr)</th><th>weight</th></tr>
+    {% for c in d.comparables %}<tr><td>{{ c.isin }}</td><td>{{ c.date }}</td><td>{{ c.spread_bps }}</td><td>{{ c.notional_cr }}</td><td>{{ c.weight }}</td></tr>{% endfor %}</table>
+  </div>
+  {% endfor %}
+</section>
+
+<section id="calibration">
+  <h2>Calibration (test block)</h2>
+  <p class="note">Static: one conformal quantile for all trades (marginal guarantee under exchangeability). Mondrian: a quantile per staleness band x rating bucket, with back-off for small groups (coverage within each group). ACI: the Mondrian construction with a level adapted online, which targets long-run coverage under drift instead of a per-trade probability. Binomial 95% Wilson intervals in brackets.</p>
+  <table><tr><th>method</th>{% for lv in bt.levels %}<th>cover {{ lv }}</th><th>width {{ lv }}</th><th>int. score {{ lv }}</th>{% endfor %}<th>CRPS</th></tr>
+  {% for name in ["lantern_static", "lantern_mondrian", "lantern_aci"] %}{% set m = bt.methods[name] %}
+  <tr><td>{{ name }}</td>{% for lv in bt.levels %}{% set k = "%.2f"|format(lv) %}<td>{{ fmt(m.coverage[k].coverage, 3) }} [{{ fmt(m.coverage[k].ci_lo, 3) }}, {{ fmt(m.coverage[k].ci_hi, 3) }}]</td><td>{{ fmt(m.mean_width_bps[k], 1) }}</td><td>{{ fmt(m.interval_score[k], 1) }}</td>{% endfor %}<td>{{ fmt(m.crps_bps) }}</td></tr>{% endfor %}
+  </table>
+  <div class="grid">{{ calibration.curve|safe }}{{ calibration.pit|safe }}</div>
+  <div class="grid">{{ calibration.coverage|safe }}{{ calibration.width|safe }}</div>
+  {{ calibration.aci|safe }}
+  <h3>90% coverage by staleness band</h3>
+  <table><tr><th>method</th>{% for b in bt.methods.lantern_mondrian.by_staleness %}<th>{{ b }}</th>{% endfor %}</tr>
+  {% for name, m in bt.methods.items() %}<tr><td>{{ name }}</td>{% for b, v in m.by_staleness.items() %}<td>{{ fmt(v.coverage, 3) }} (n={{ v.n }})</td>{% endfor %}</tr>{% endfor %}</table>
+  <h3>90% coverage by rating bucket</h3>
+  <table><tr><th>method</th>{% for b in bt.methods.lantern_mondrian.by_rating %}<th>{{ b }}</th>{% endfor %}</tr>
+  {% for name, m in bt.methods.items() %}<tr><td>{{ name }}</td>{% for b, v in m.by_rating.items() %}<td>{{ fmt(v.coverage, 3) }} (n={{ v.n }})</td>{% endfor %}</tr>{% endfor %}</table>
+</section>
+
+<section id="baselines">
+  <h2>Accuracy: Lantern vs baselines and ablations (test block, spread bps)</h2>
+  <table><tr><th>method</th><th>n</th><th>MAE</th><th>RMSE</th><th>median AE</th><th>bias</th>{% if has_truth %}<th>MAE vs truth</th>{% endif %}<th>cover 90</th><th>width 90</th><th>int. score 90</th><th>cold-start MAE</th><th>cold-start cover 90</th><th>price MAE (per 100)</th></tr>
+  {% for name, m in bt.methods.items() %}<tr><td>{{ name }}</td><td>{{ m.spread.n }}</td><td>{{ fmt(m.spread.mae) }}</td><td>{{ fmt(m.spread.rmse) }}</td><td>{{ fmt(m.spread.median_ae) }}</td><td>{{ fmt(m.spread.bias) }}</td>{% if has_truth %}<td>{{ fmt(m.spread_vs_truth.mae) }}</td>{% endif %}<td>{{ fmt(m.coverage["0.90"].coverage, 3) }}</td><td>{{ fmt(m.mean_width_bps["0.90"], 1) }}</td><td>{{ fmt(m.interval_score["0.90"], 1) }}</td><td>{{ fmt(m.cold_start.spread_mae) }}</td><td>{{ fmt(m.cold_start.coverage, 3) }}</td><td>{{ fmt(m.price.price_mae, 3) if m.price else "-" }}</td></tr>{% endfor %}
+  </table>
+  <p class="note">last_trade: last traded spread carried forward (matrix value if never traded) with a fixed band; matrix: median spread of the rating x tenor bucket over the previous 20 trading days with a fixed band; gbm_gaussian: gradient boosting on bond features plus both values, Gaussian intervals from the training residual sd. Fixed bands use calibration-block absolute errors. Ablations reuse the main fit's hyperparameters and are calibrated with Mondrian conformal. Cold-start rows are issuers withheld from training and calibration.</p>
+  <h3>MAE by staleness band</h3>
+  <table><tr><th>method</th>{% for b in bt.methods.lantern_mondrian.by_staleness %}<th>{{ b }}</th>{% endfor %}</tr>
+  {% for name, m in bt.methods.items() %}<tr><td>{{ name }}</td>{% for b, v in m.by_staleness.items() %}<td>{{ fmt(v.mae) }}</td>{% endfor %}</tr>{% endfor %}</table>
+  <h3>MAE by rating bucket</h3>
+  <table><tr><th>method</th>{% for b in bt.methods.lantern_mondrian.by_rating %}<th>{{ b }}</th>{% endfor %}</tr>
+  {% for name, m in bt.methods.items() %}<tr><td>{{ name }}</td>{% for b, v in m.by_rating.items() %}<td>{{ fmt(v.mae) }}</td>{% endfor %}</tr>{% endfor %}</table>
+</section>
+
+<section id="stress">
+  <h2>Stress scenarios</h2>
+  <p class="note">Each scenario changes the observed market from a start day ten trading days into the test block; the model is refitted with the base hyperparameters and both calibrations are scored after the start. The grey dashed line is the unstressed model's static coverage over the same weeks, so the gap between it and the red line is the scenario's own effect; the rest is drift already present in the test block. Rate scenarios move the curve and trade yields together, so spreads, and coverage, are unaffected: the expected result for a spread model with a daily curve.</p>
+  {% if stress %}
+  <table><tr><th>scenario</th><th>start</th><th>static cover 90</th><th>ACI cover 90</th><th>static width</th><th>ACI width</th><th>MAE after</th></tr>
+  {% for s in stress %}{% set r = s.result %}<tr><td>{{ s.name }}</td><td>{{ r.start }}</td><td>{{ fmt(r.lantern_mondrian.post_coverage_90.coverage, 3) }}</td><td>{{ fmt(r.lantern_aci.post_coverage_90.coverage, 3) }}</td><td>{{ fmt(r.lantern_mondrian.post_mean_width_90, 1) }}</td><td>{{ fmt(r.lantern_aci.post_mean_width_90, 1) }}</td><td>{{ fmt(r.lantern_mondrian.post_mae) }}</td></tr>{% endfor %}</table>
+  {% for s in stress %}{% set r = s.result %}
+  <h3>{{ s.name }}</h3>
+  {% if r.issuer_effect %}<p class="note">Issuer {{ r.issuer }} downgraded {{ r.old_rating }} to {{ r.new_rating }}: mean predicted spread of its trades {{ fmt(r.issuer_effect.pre_pred_bps, 1) }} bps before, {{ fmt(r.issuer_effect.post_pred_bps, 1) }} after; 90% width {{ fmt(r.issuer_effect.pre_width_90, 1) }} to {{ fmt(r.issuer_effect.post_width_90, 1) }} bps.</p>{% endif %}
+  {% if r.drought %}<p class="note">No trades {{ r.start }} to {{ r.end }}. Mean 90% width {{ fmt(r.drought.start.mean_width_90, 1) }} bps at the start, {{ fmt(r.drought.end.mean_width_90, 1) }} at the end; grades {{ r.drought.start.grades }} to {{ r.drought.end.grades }}.</p>{% endif %}
+  {{ s.chart|safe }}
+  {% endfor %}
+  {% else %}<p class="note">Stress scenarios were not run (use <code>lantern stress</code> or run without <code>--no-stress</code>).</p>{% endif %}
+</section>
+
+<section id="sanity">
+  <h2>Synthetic sanity checks</h2>
+  <p class="note">The sample market is simulated with dynamics the model does not assume (concave tenor curves, Student-t issuer jumps, regime switching, a nonlinear liquidity premium, a sector blow-out, defaults); the hidden truth is read only by the evaluation code.</p>
+  <div class="grid">{{ sanity.curve_rmse|safe }}{{ sanity.activity|safe }}{{ sanity.noise|safe }}{% if sanity.truth_scatter %}{{ sanity.truth_scatter|safe }}{% endif %}</div>
+  <table><tr><th>quantity</th><th>value</th></tr>
+  <tr><td>curve days fitted</td><td>{{ results.curve.days }}</td></tr>
+  <tr><td>curve RMSE median / max (bps)</td><td>{{ fmt(results.curve.rmse_bps_median) }} / {{ fmt(results.curve.rmse_bps_max) }}</td></tr>
+  <tr><td>NSS share / carried forward days</td><td>{{ fmt(results.curve.nss_share, 3) }} / {{ results.curve.carried_forward }}</td></tr>
+  <tr><td>noise curve a, c, beta</td><td>{{ fmt(results.model.noise_curve.a) }}, {{ fmt(results.model.noise_curve.c) }}, {{ fmt(results.model.noise_curve.beta, 3) }} ({{ results.model.noise_curve.pairs }} same-day pairs)</td></tr>
+  <tr><td>gated trades</td><td>{{ results.model.gated_trades }}</td></tr>
+  <tr><td>MLE log-likelihood per trade (start, end)</td><td>{{ fmt(results.model.mle.start_loglik_per_obs, 4) }}, {{ fmt(results.model.mle.loglik_per_obs, 4) }} ({{ results.model.mle.evaluations }} evaluations)</td></tr>
+  </table>
+</section>
+
+<section id="meta">
+  <h2>Run metadata</h2>
+  <table>
+  {% for k in ["model_version", "config_hash", "seed", "data_dir", "first_trade_date", "last_trade_date", "n_bonds", "n_issuers", "n_trades", "n_quarantined", "n_rating_actions", "n_cold_start_issuers"] %}<tr><td>{{ k }}</td><td>{{ meta[k] }}</td></tr>{% endfor %}
+  {% for k, v in meta.splits.items() %}<tr><td>split {{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
+  {% for k, v in meta.timings_s.items() %}<tr><td>time {{ k }} (s)</td><td>{{ fmt(v) }}</td></tr>{% endfor %}
+  {% for k, v in meta.environment.items() %}{% if k != "libraries" %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endif %}{% endfor %}
+  {% for k, v in meta.environment.libraries.items() %}<tr><td>{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
+  </table>
+  <h3>Ingestion inferences</h3>
+  <ul>{% for i in meta.inferences %}<li>{{ i }}</li>{% endfor %}</ul>
+  <h3>Configuration</h3>
+  <pre>{{ config_yaml }}</pre>
+</section>
+</main>
+<script>
+(function () {
+  var tabs = document.querySelectorAll("#tabs button");
+  tabs.forEach(function (b) { b.addEventListener("click", function () {
+    tabs.forEach(function (x) { x.classList.remove("on"); });
+    document.querySelectorAll("main > section").forEach(function (s) { s.classList.remove("on"); });
+    b.classList.add("on"); document.getElementById(b.dataset.tab).classList.add("on");
+  }); });
+  var sel = document.getElementById("bondsel");
+  if (sel) sel.addEventListener("change", function () {
+    document.querySelectorAll(".bond").forEach(function (d) { d.classList.remove("on"); });
+    document.getElementById(sel.value).classList.add("on");
+  });
+  var table = document.getElementById("utable");
+  var body = table.tBodies[0];
+  document.getElementById("q").addEventListener("input", function (e) {
+    var q = e.target.value.toLowerCase();
+    Array.prototype.forEach.call(body.rows, function (r) {
+      r.style.display = r.textContent.toLowerCase().indexOf(q) >= 0 ? "" : "none";
+    });
+  });
+  var dir = {};
+  Array.prototype.forEach.call(table.tHead.rows[0].cells, function (th, i) {
+    th.addEventListener("click", function () {
+      dir[i] = !dir[i];
+      var rows = Array.prototype.slice.call(body.rows);
+      rows.sort(function (a, b) {
+        var x = a.cells[i].textContent, y = b.cells[i].textContent;
+        var nx = parseFloat(x), ny = parseFloat(y);
+        var c = (!isNaN(nx) && !isNaN(ny)) ? nx - ny : x.localeCompare(y);
+        return dir[i] ? c : -c;
+      });
+      rows.forEach(function (r) { body.appendChild(r); });
+    });
+  });
+})();
+</script>
+</body>
+</html>

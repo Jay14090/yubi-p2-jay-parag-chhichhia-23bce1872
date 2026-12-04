@@ -257,4 +257,33 @@ def summarise(bt: Backtest, truth: pd.DataFrame | None = None) -> dict[str, Any]
             lc = cold & np.isfinite(latent)
             entry["cold_start"]["truth_mae"] = metrics.point_errors(latent[lc], m.pred[lc])["mae"]
         out["methods"][name] = entry
+    out["calibration_curve"] = calibration_curve(bt)
+    out["aci_level_path"] = _aci_path(bt)
     return out
+
+
+CURVE_LEVELS = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95, 0.98)
+
+
+def calibration_curve(bt: Backtest) -> dict[str, list[float]]:
+    """Empirical coverage of Lantern's intervals at many nominal levels."""
+    test = bt.test
+    y = test["z_bps"].to_numpy(dtype=np.float64)
+    mean = test["pred_bps"].to_numpy(dtype=np.float64)
+    sigma = test["sigma"].to_numpy(dtype=np.float64)
+    band, bucket = test["band"].to_numpy(), test["bucket"].to_numpy()
+    out: dict[str, list[float]] = {"levels": list(CURVE_LEVELS)}
+    for name, mondrian in (("static", False), ("mondrian", True)):
+        m = bt.calibrator.multipliers(band, bucket, levels=CURVE_LEVELS, mondrian=mondrian)
+        out[name] = [
+            float(np.mean(np.abs(y - mean) <= m[:, i] * sigma)) for i in range(len(CURVE_LEVELS))
+        ]
+    return out
+
+
+def _aci_path(bt: Backtest) -> dict[str, list[Any]]:
+    """Daily adaptive level for the headline interval through the test block."""
+    path = bt.methods["lantern_aci"].extra["level_path"][:, bt.headline_index()]
+    days = bt.test["day"].to_numpy()
+    first = np.unique(days, return_index=True)[1]
+    return {"day": days[first].tolist(), "level": path[first].tolist()}
