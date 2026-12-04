@@ -106,3 +106,24 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
 - **Fix:** one step per observation, applied together for the batch:
   `alpha += gamma * sum_i (alpha_target - miss_i)`. Post-shift coverage is now within 3
   points of target in the test. (674ace9)
+
+### 7. One absolute market variance for every rating bucket
+
+- **Generated:** the state-space design gave every market node the same random-walk
+  variance `q_market` in bps², whatever its rating bucket.
+- **Symptom:** the first full report showed 90% coverage of 0.55 in the HY bucket while
+  every other bucket sat between 0.86 and 0.94. HY test MAE was 76 bps against 23 in
+  training, with a +60 bps bias against the hidden truth: the filter was lagging a widening
+  it could not follow.
+- **Root cause:** credit spread volatility scales roughly with the spread level (the
+  synthetic market's HY factor moves about 6x as much per day as AAA, and real markets
+  behave the same way). Maximum likelihood fitted `q_market` to the investment-grade
+  buckets that dominate the trade count, so HY adapted far too slowly. The calibration
+  then made it worse: HY Mondrian groups were too small and backed off to staleness
+  bands pooled over all ratings, whose scores are smaller.
+- **Fix:** each bucket's node variance is `q_market * (level / geometric-mean level)^2`,
+  with levels taken from the burn-in (causal, no new hyperparameter), and small Mondrian
+  groups back off to their rating bucket before the staleness band. HY MAE 76 -> 46 bps,
+  HY coverage 0.55 -> 0.78, overall MAE 18.14 -> 17.25. HY stays under target because its
+  errors keep growing from the calibration block into the test block; that is a real
+  violation of exchangeability and is reported, not tuned away. (f87aea2, 93ea96c)
