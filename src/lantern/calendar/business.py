@@ -93,8 +93,33 @@ class BusinessCalendar:
             return np.where(m_in == m_out, fwd, back)
         raise ConventionError(f"unknown business day convention {bdc!r}")
 
+    @cached_property
+    def _next_list(self) -> list[int]:
+        return [int(v) for v in self._next_business]
+
+    @cached_property
+    def _prev_list(self) -> list[int]:
+        return [int(v) for v in self._prev_business]
+
     def adjust(self, day: int, bdc: str) -> int:
-        return int(self.adjust_vec(np.array([day]), bdc)[0])
+        """Scalar adjustment; same result as :meth:`adjust_vec` without array overhead
+        (schedule generation calls this hundreds of thousands of times)."""
+        day = int(day)
+        if bdc == "unadjusted":
+            return day
+        if not _RANGE_START <= day <= _RANGE_END:
+            raise ConventionError("date outside the supported calendar range 1950-2150")
+        off = day - _RANGE_START
+        if bdc == "following":
+            return self._next_list[off]
+        if bdc == "preceding":
+            return self._prev_list[off]
+        if bdc == "modified_following":
+            fwd = self._next_list[off]
+            if from_days(fwd).month == from_days(day).month:
+                return fwd
+            return self._prev_list[off]
+        raise ConventionError(f"unknown business day convention {bdc!r}")
 
     def adjust_date(self, d: dt.date, bdc: str) -> dt.date:
         return from_days(self.adjust(to_days(d), bdc))

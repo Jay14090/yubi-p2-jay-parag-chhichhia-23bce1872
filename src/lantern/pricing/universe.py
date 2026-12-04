@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -16,9 +18,9 @@ from lantern.pricing.engine import CashflowTable
 IntArray = NDArray[np.int64]
 
 
-def terms_from_row(row: pd.Series, cfg: LanternConfig) -> BondTerms:
+def terms_from_row(row: Mapping[Any, Any], cfg: LanternConfig, isin: str) -> BondTerms:
     return BondTerms(
-        isin=str(row.name),
+        isin=isin,
         coupon_rate=float(row["coupon_rate"]),
         frequency=int(row["frequency"]),
         day_count=str(row["day_count"]),
@@ -31,9 +33,11 @@ def terms_from_row(row: pd.Series, cfg: LanternConfig) -> BondTerms:
     )
 
 
-def bond_cashflows(row: pd.Series, cfg: LanternConfig, calendar: BusinessCalendar) -> BondCashflows:
+def bond_cashflows(
+    row: Mapping[Any, Any], cfg: LanternConfig, calendar: BusinessCalendar, isin: str
+) -> BondCashflows:
     return build_cashflows(
-        terms_from_row(row, cfg),
+        terms_from_row(row, cfg, isin),
         calendar,
         cfg.conventions.maturity_bdc,
         cfg.conventions.end_of_month,
@@ -60,7 +64,10 @@ class Universe:
         cfs = (
             cashflows
             if cashflows is not None
-            else [bond_cashflows(row, cfg, calendar) for _, row in bonds.iterrows()]
+            else [
+                bond_cashflows(row, cfg, calendar, str(isin))
+                for isin, row in zip(bonds.index, bonds.to_dict("records"), strict=True)
+            ]
         )
         return cls(
             bonds, CashflowTable.from_cashflows(cfs), calendar, cfg.conventions.settlement_days
