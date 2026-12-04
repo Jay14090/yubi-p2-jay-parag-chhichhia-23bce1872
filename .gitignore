@@ -15,3 +15,4 @@ out/
 data/bench/
 data/truth/bench/
 quarantine.csv
+out-docker/

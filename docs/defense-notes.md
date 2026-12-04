@@ -88,7 +88,7 @@ Each drill changes only config or data, re-runs, and prints before/after values.
 | # | Change | Expected |
 |---|---|---|
 | 1 | `calibration.headline_level` and levels to target 95% | 90% width about 66 bps -> 95% width about 82 bps; empirical coverage about 0.93-0.95 |
-| 2 | Append a two-notch downgrade for one issuer dated today | its bonds' spreads jump, intervals widen, flag `post_rating_action`; same-sector bonds move slightly |
+| 2 | Append a two-notch downgrade (AAA to AA) for the most active issuer on the last trade date; value the next day | its 80 bonds: spread 78.8 -> 149.0 bps, 90% width 42.6 -> 128.7 bps, flag `post_rating_action`; same-sector bonds unchanged until trades arrive (the sector factor moves only on evidence). If the issuer's trades that day are still at old levels, the inflated issuer variance lets them pull the factor back: the model follows prices, not labels |
 | 3 | `lantern stress --scenario rate_shock` | prices fall about duration x 1%; spread coverage unchanged; static vs ACI weekly coverage printed |
 | 4 | `lantern stress --scenario liquidity_drought` | mean 90% width rises and grades move from A/B to C/D over 30 days |
 | 5 | One bond switched from semi-annual ACT/ACT to annual 30/360 | accrued and clean price change; checked against QuantLib |
