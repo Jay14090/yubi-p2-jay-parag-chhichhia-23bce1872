@@ -54,9 +54,10 @@ def drill_1() -> None:
 
 
 def drill_2() -> None:
-    """Two-notch downgrade of the most active issuer, dated the day before the as-of date."""
+    """Two-notch downgrade of the most active issuer announced on the last trade date; both
+    valuations are as of the next day, before any trade can react to it."""
     d = _copy()
-    as_of = _as_of(d)
+    as_of = _as_of(d) + 1  # the day after the last trade
     bonds = pd.read_csv(d / "bonds.csv")
     trades = pd.read_csv(d / "trades.csv")
     issuer = trades["isin"].map(bonds.set_index("isin")["issuer_id"]).value_counts().index[0]
