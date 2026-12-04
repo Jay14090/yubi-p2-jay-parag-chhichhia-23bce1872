@@ -353,5 +353,5 @@ def render(res: RunResult) -> str:
 
 def write_report(res: RunResult, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render(res), encoding="utf-8")
+    path.write_text(render(res), encoding="utf-8", newline="\n")
     return path

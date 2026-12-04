@@ -305,7 +305,9 @@ def write_outputs(res: RunResult, out_dir: Path) -> dict[str, Path]:
         "gated": out_dir / "gated_trades.csv",
     }
     res.valuations.to_csv(paths["valuations"], index=False, float_format="%.10g")
-    paths["results"].write_text(json.dumps(res.results, indent=2, sort_keys=True), encoding="utf-8")
+    paths["results"].write_text(
+        json.dumps(res.results, indent=2, sort_keys=True), encoding="utf-8", newline="\n"
+    )
     res.ingest.quarantine.to_csv(paths["quarantine"], index=False)
     res.fit.gated.to_csv(paths["gated"], index=False)
     return paths

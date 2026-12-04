@@ -13,6 +13,11 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
 | 4 | 6 state space | Unit test (`test_noise_curve_recovers_size_dependence`) | Noise curve fitted with a variance-matched Student-t likelihood overstated the noise variance by about 37% on Gaussian data | 1808cc4 |
 | 5 | 7 ML layer | Hypothesis property test (`test_prior_is_monotone_in_rating`) | Monotone-constrained gradient boosting with absolute-error loss was not monotone in rating | c78b87f |
 | 6 | 8 calibration | Statistical test (`test_aci_recovers_coverage_after_shift`) | ACI took one step per daily batch with a per-observation step size, so coverage took ~100 days to recover after a shift | 674ace9 |
+| 7 | 10 report | Per-bucket coverage in the first full report | One absolute market variance for every rating bucket: HY 90% coverage 0.55 | f87aea2, 93ea96c |
+| 8 | 14 hardening | 20k-bond full run | Live valuation reused the evaluation fit, whose cold-start hold-out withheld 8% of issuers' trades | ef8b7f7 |
+| 9 | 15 review | Fresh-eyes review by a separate agent | Bond master rating replayed under every rating action: a current rating leaked into earlier dates | a6e10a8 |
+| 10 | 15 review | Fresh-eyes review | GBM baseline intervals from in-sample residuals, too narrow | c51d1c8 |
+| 11 | 15 review | Fresh-eyes review | Docs overclaimed: "exact" variance, an unconditional ACI guarantee, defaults in the sample | 7faec8b |
 
 ## Incident details
 
@@ -127,3 +132,42 @@ symptom, the root cause, the fix, and the commit that fixed it. Only real incide
   HY coverage 0.55 -> 0.78, overall MAE 18.14 -> 17.25. HY stays under target because its
   errors keep growing from the calibration block into the test block; that is a real
   violation of exchangeability and is reported, not tuned away. (f87aea2, 93ea96c)
+
+### 8. Live valuation withheld the cold-start issuers' trades
+
+- **Generated:** `value_as_of` reused the evaluation fit, which holds out a random 8% of
+  issuers until the test block so that cold-start accuracy can be measured.
+- **Symptom:** in the 20k-bond run those issuers were valued as never traded on the live
+  date, with `rating_matrix_fallback` flags, although their trades were in the data.
+- **Fix:** live fits use `hold_out_cold_start=False`; a test checks that a held-out
+  issuer's live valuation uses its trades. (ef8b7f7)
+
+### 9. Rating actions replayed on top of the current rating
+
+- **Generated:** ingestion took each bond's starting rating from the bond master and then
+  applied every rating action in date order.
+- **Symptom:** found by reading, not by a failing test: a master that carries the current
+  rating (common in vendor files) would apply a downgrade twice and show the post-action
+  rating on dates before the action, which is look-ahead.
+- **Fix:** a bond starts at the `old_rating` of its issuer's first action; the master
+  rating is used only for issuers without actions; the `current_rating` alias was removed.
+  Unit test added. (a6e10a8)
+
+### 10. GBM baseline band from in-sample residuals
+
+- **Generated:** the Gaussian band of the gradient-boosting baseline used the standard
+  deviation of its training residuals.
+- **Symptom:** in-sample residuals of a boosted model are optimistic: the baseline covered
+  0.829 at 90%, making Lantern's calibration look better by comparison than it is.
+- **Fix:** calibration-block residuals; the baseline now covers 0.927 with a 136 bps band.
+  (c51d1c8)
+
+### 11. Claims stronger than the evidence
+
+- **Generated:** documentation said the filter's variances were exact, that ACI guarantees
+  long-run coverage under any shift, and that the sample contained defaults.
+- **Symptom:** the filter drops the bond effects' cross-covariance with the factors; the ACI
+  bound assumes unclipped levels and is about 0.04 at the test horizon; the sample has no
+  defaults.
+- **Fix:** reworded with the precise statement, a default edge test added, and a known-
+  limitations section in the defense notes. (7faec8b, 8a2ec4a)

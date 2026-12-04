@@ -30,7 +30,7 @@ SECTIONS = (
 )
 # Figures in section 6 that are not benchmark outputs: hardware, data sizes, the Docker timing
 # measured with `make run` (README), counts and labels.
-NOT_MEASURED = {"12650", "16", "11", "3.12", "55", "30", "90", "1.0e-9", "100"}
+NOT_MEASURED = {"12650", "16", "11", "3.12", "49", "90", "1.0e-9", "100"}
 
 
 def _numbers(obj: Any) -> list[float]:
@@ -118,3 +118,58 @@ def test_headline_table_matches_results_exactly() -> None:
             assert round(value, decimals) == float(cell), (cells[0], cell, value)
         seen += 1
     assert seen == len(ROWS)
+
+
+def _at(results: dict[str, Any], path: str) -> float:
+    node: Any = results
+    for key in path.split("/"):
+        node = node[key]
+    return float(node)
+
+
+MQ, FR = "model_quality/methods", "fresh/summary"
+# (text quoted in SUBMISSION.md, the number inside it, its path in bench/results.json)
+CLAIMS = (
+    ("1,500 bonds", "1500", "model_quality/data/n_bonds"),
+    ("250 issuers", "250", "model_quality/data/n_issuers"),
+    ("520 days", "520", "filter/n_days"),
+    ("29,277 modelled trades", "29277", "filter/n_trades"),
+    ("Test block 4,576 trades", "4576", "model_quality/n_test"),
+    ("one ISIN in 25 ms", "25", "latency/single_isin/p50_ms"),
+    ("AAA 0.889", "0.889", f"{MQ}/lantern_aci/by_rating/AAA/coverage"),
+    ("HY 0.810", "0.810", f"{MQ}/lantern_aci/by_rating/HY/coverage"),
+    ("staleness 90d+ 0.947", "0.947", f"{MQ}/lantern_aci/by_staleness/90d+/coverage"),
+    ("cold-start issuers 0.94", "0.94", f"{MQ}/lantern_aci/cold_start/coverage"),
+    ("MAE 15.42", "15.42", f"{FR}/lantern_mondrian/mae_bps"),
+    ("(truth 6.90)", "6.90", f"{FR}/lantern_mondrian/mae_vs_truth_bps"),
+    ("last trade 22.97", "22.97", f"{FR}/last_trade/mae_bps"),
+    ("GBM 23.75", "23.75", f"{FR}/gbm_gaussian/mae_bps"),
+    ("Mondrian 0.913", "0.913", f"{FR}/lantern_mondrian/coverage_90"),
+    ("ACI 0.900", "0.900", f"{FR}/lantern_aci/coverage_90"),
+    ("CRPS 11.46", "11.46", f"{FR}/lantern_mondrian/crps_bps"),
+    ("vs 19.47", "19.47", f"{FR}/gbm_gaussian/crps_bps"),
+    ("fit 9.4 s", "9.4", "scale/100k_bonds_250d/fit_s"),
+    ("valuation 2.8 s", "2.8", "scale/100k_bonds_250d/valuation_s"),
+    ("27,021 bonds/s", "27021", "scale/100k_bonds_250d/valuation_bonds_per_s"),
+    ("fit 135 s", "135", "scale/20k_bonds_750d_mle/fit_s"),
+    ("344 µs per trade", "344", "scale/100k_bonds_250d/filter_per_trade_us"),
+    ("4.8 s per 250-day pass", "4.8", "scale/100k_bonds_250d/filter_pass_s"),
+    ("49 passes", "49", "model_quality/model/mle/evaluations"),
+    ("HY coverage 0.78", "0.78", f"{MQ}/lantern_mondrian/by_rating/HY/coverage"),
+)
+
+
+def test_each_claim_matches_its_json_path() -> None:
+    results = json.loads((ROOT / "bench" / "results.json").read_text(encoding="utf-8"))
+    for text, number, path in CLAIMS:
+        assert text in SUBMISSION, f"claim not in SUBMISSION.md: {text!r}"
+        assert number in text.replace(",", ""), (text, number)
+        decimals = len(number.split(".")[1]) if "." in number else 0
+        value = _at(results, path)
+        assert round(value, decimals) == float(number), (text, path, value)
+
+
+def test_results_were_produced_with_the_shipped_config() -> None:
+    results = json.loads((ROOT / "bench" / "results.json").read_text(encoding="utf-8"))
+    shipped = load_config(ROOT / "config" / "default.yaml").hash()
+    assert results["model_quality"]["data"]["config_hash"] == shipped

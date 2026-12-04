@@ -257,7 +257,9 @@ def stress(
         console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(code=1) from exc
     out.mkdir(parents=True, exist_ok=True)
-    (out / "stress.json").write_text(json.dumps(json_safe(results), indent=2), encoding="utf-8")
+    (out / "stress.json").write_text(
+        json.dumps(json_safe(results), indent=2), encoding="utf-8", newline="\n"
+    )
     table = Table(title="Stress: coverage of 90% intervals after the shock")
     for col in ("scenario", "static", "adaptive (ACI)", "static width", "ACI width"):
         table.add_column(col)
@@ -304,9 +306,9 @@ def bench(
         raise typer.Exit(code=1) from exc
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(
-        json.dumps(json_safe(results), indent=2) + "\n", encoding="utf-8"
+        json.dumps(json_safe(results), indent=2) + "\n", encoding="utf-8", newline="\n"
     )
-    (out / "results.md").write_text(render(results), encoding="utf-8")
+    (out / "results.md").write_text(render(results), encoding="utf-8", newline="\n")
     console.print(
         f"wrote {out / 'results.json'} and {out / 'results.md'} in {time.perf_counter() - t0:.0f} s"
     )
