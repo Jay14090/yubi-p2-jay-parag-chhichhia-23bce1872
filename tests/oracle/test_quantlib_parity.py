@@ -14,12 +14,8 @@ import QuantLib as ql
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from lantern.core.dates import add_months, from_days, to_days
-from lantern.core.tolerances import PRICE_PARITY, YIELD_PARITY
-from lantern.pricing import bond as sp
-from lantern.pricing import engine as vp
-from lantern.pricing.cashflows import BondTerms, build_cashflows
-from tests.oracle.ql_helpers import (
+from lantern.bench.bonds import random_bond_terms
+from lantern.bench.oracle import (
     qd,
     ql_bond,
     ql_calendar,
@@ -27,6 +23,11 @@ from tests.oracle.ql_helpers import (
     ql_prices,
     ql_yield,
 )
+from lantern.core.dates import add_months, from_days
+from lantern.core.tolerances import PRICE_PARITY, YIELD_PARITY
+from lantern.pricing import bond as sp
+from lantern.pricing import engine as vp
+from lantern.pricing.cashflows import BondTerms, build_cashflows
 from tests.strategies import DAY_COUNTS, bond_terms, sample_calendar
 
 pytestmark = pytest.mark.oracle
@@ -138,29 +139,8 @@ def test_universe_sweep_thousands_of_bonds() -> None:
     """INV-3: 3,000 seeded random bonds priced by the vectorised engine against QuantLib."""
     rng = np.random.default_rng(20261204)
     cal = sample_calendar()
-    terms, settles, yields = [], [], []
-    for i in range(3000):
-        zero = rng.random() < 0.1
-        freq = 0 if zero else int(rng.choice([1, 2, 4, 12]))
-        months = 12 if zero else 12 // freq
-        maturity = from_days(to_days(dt.date(2027, 1, 1)) + int(rng.integers(0, 365 * 25)))
-        periods = int(rng.integers(1, max(2, 180 // months)))
-        issue = add_months(maturity, -periods * months) + dt.timedelta(
-            days=int(rng.integers(0, 25))
-        )
-        terms.append(
-            BondTerms(
-                f"B{i}",
-                0.0 if zero else float(rng.uniform(0, 0.15)),
-                freq,
-                str(rng.choice(DAY_COUNTS)),
-                str(rng.choice(["following", "modified_following", "preceding", "unadjusted"])),
-                issue,
-                maturity,
-                zero_compounding=1,
-            )
-        )
-        yields.append(float(rng.uniform(0.0, 0.2)))
+    terms, yields = random_bond_terms(rng, 3000)
+    settles = []
     cfs = [build_cashflows(t, cal, MATURITY_BDC, False) for t in terms]
     for cf in cfs:
         lo, hi = int(cf.acc_start[0]), int(cf.maturity) - 1
