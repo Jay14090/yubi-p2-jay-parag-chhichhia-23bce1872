@@ -15,7 +15,7 @@ HEADER = (
     "Submission Header: Problem 2 – Illiquid Asset Valuation & Uncertainty Calibration",
     "Candidate Name: Jay Parag Chhichhia",
     "Institution & Roll Identifier: VIT Chennai | 23BCE1872",
-    "GitHub Repository Link: https://github.com/Jay14090/yubi-challenge-jay-chhichhia",
+    "GitHub Repository Link: https://github.com/Jay14090/yubi-p2-jay-parag-chhichhia-23bce1872",
     "Target Commit Hash: ",
 )
 SECTIONS = (

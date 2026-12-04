@@ -1,7 +1,7 @@
 Submission Header: Problem 2 – Illiquid Asset Valuation & Uncertainty Calibration
 Candidate Name: Jay Parag Chhichhia
 Institution & Roll Identifier: VIT Chennai | 23BCE1872
-GitHub Repository Link: https://github.com/Jay14090/yubi-challenge-jay-chhichhia
+GitHub Repository Link: https://github.com/Jay14090/yubi-p2-jay-parag-chhichhia-23bce1872
 Target Commit Hash: da1b6c83b0c1fa853746b2c341a52f5fc0706c6c
 
 ## 1. Problem Definition
