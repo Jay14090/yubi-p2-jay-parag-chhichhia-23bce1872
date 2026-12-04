@@ -17,7 +17,7 @@ O(n_s^2 n_i + n_s n_i m). `state_space.covariance: auto` uses the dense filter u
 issuers.
 
 ## Evidence
-On the sample both give the same results (MAE 17.21 against 17.25 bps; 90% coverage 0.880
-against 0.881). At 20k bonds the filter takes 9.4 s instead of 280 s. Tests check equality
+On the sample both give the same results (MAE 17.21 against 17.25 bps; 90% coverage 0.881
+against 0.882). At 20k bonds the filter takes 9.4 s instead of 280 s. Tests check equality
 with one issuer, exact blocks after the first update, PSD and accessor consistency under
 random update sequences.

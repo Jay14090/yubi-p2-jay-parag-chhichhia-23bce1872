@@ -21,7 +21,7 @@ Numbers come from `bench/results.json` (sample market, test block). Drills are i
    errors stop resembling today's. ACI raises the level after misses and lowers it after
    covers; without clipping the average miss rate over T trades is within about
    1 / (gamma T) of the target under any shift (0.04 at T = 4,576), so the evidence is the
-   measured coverage (ADR 0005). Test coverage: ACI 0.901, static Mondrian 0.881.
+   measured coverage (ADR 0005). Test coverage: ACI 0.901, static Mondrian 0.882.
 5. **Marginal vs conditional coverage?** Marginal averages over all bonds; conditional would
    hold per bond. Mondrian groups are a practical middle ground; the per-bucket tables in the
    report show where coverage is short.
@@ -116,8 +116,9 @@ Each drill changes only config or data, re-runs, and prints before/after values.
 - **Stress coverage is diluted.** Post-shock coverage averages over all test trades, most of
   them unaffected by a sector or credit shock; `rate_shock` moves the curve, not z-spreads, so
   spread coverage is unchanged by construction and the scenario tests the pricing path.
-- **Benchmark tiers keep trade density constant.** 100k bonds have proportionally more
-  trades, so the scale numbers do not show a sparser market's behaviour.
+- **Benchmark tiers hold the trade count fixed.** Every 250-day tier has about 15k trades
+  whatever its size, so the 100k tier measures a much sparser market than the sample and does
+  not exercise a real 100k universe's trade volume (the 750-day tier triples it).
 - **Conventions to verify.** The day-count fallback is ACT/ACT-ICMA (SEBI prescribes actual/
   actual with 366-day leap years) and the holiday file is a demonstration calendar
   (`docs/conventions.md`).

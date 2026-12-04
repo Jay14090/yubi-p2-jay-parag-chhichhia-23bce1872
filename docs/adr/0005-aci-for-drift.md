@@ -14,7 +14,7 @@ ACI bounds the gap between average miscoverage over T trades and the target by a
 1 / (gamma T) under arbitrary shift, so it vanishes as T grows. The bound is a frequency over time, not a per-trade probability; at T = 4,576 test
 trades it is about 0.04, and it assumes unclipped levels, so with the [0.5, 0.995] clip the
 claim rests on measured coverage. On the sample
-test block ACI covers 0.901 at 90%, against 0.881 for static Mondrian, and holds about 0.90
+test block ACI covers 0.901 at 90%, against 0.882 for static Mondrian, and holds about 0.90
 after every stress shock (`bench/results.json`).
 
 ## Pitfall
