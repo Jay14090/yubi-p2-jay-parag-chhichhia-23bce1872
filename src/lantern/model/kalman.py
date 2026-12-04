@@ -95,6 +95,34 @@ class UpdateResult:
     clipped: int = 0
 
 
+LEVEL_FLOOR_BPS = 10.0
+LEVEL_RATIO_BOUNDS = (0.2, 10.0)
+
+
+def market_vol_scale(
+    structure: FactorStructure, market_mean: FloatArray, mode: str = "level"
+) -> FloatArray:
+    """Per-node multiplier of ``q_market``.
+
+    Credit spread volatility grows roughly in proportion to the spread level, so a single
+    absolute variance would make high-yield factors adapt far too slowly and investment-grade
+    ones too fast. With ``mode="level"`` each rating bucket's nodes get
+    ``(level_b / typical)^2``, where ``level_b`` is the bucket's initial mean level (from the
+    burn-in, so causal) and ``typical`` the geometric mean over buckets; ``q_market`` keeps
+    the meaning of the typical bucket's daily variance. ``mode="none"`` gives ones."""
+    n = structure.n_market
+    if mode == "none" or n == 0:
+        return np.ones(n)
+    level = np.maximum(
+        np.asarray(market_mean, dtype=np.float64)
+        .reshape(structure.n_buckets, structure.n_nodes)
+        .mean(axis=1),
+        LEVEL_FLOOR_BPS,
+    )
+    ratio = np.clip(level / np.exp(np.mean(np.log(level))), *LEVEL_RATIO_BOUNDS)
+    return np.repeat(ratio**2, structure.n_nodes)
+
+
 class SpreadFilter:
     """Kalman filter over systematic spread factors and per-bond effects."""
 
@@ -105,6 +133,7 @@ class SpreadFilter:
         noise: NoiseCurve,
         robust: RobustConfig,
         market_mean: FloatArray,
+        vol_scaling: str = "level",
     ) -> None:
         self.structure = structure
         self.hyper = hyper
@@ -120,7 +149,7 @@ class SpreadFilter:
         p0[i0:] = hyper.p0_issuer
         self.P = np.diag(p0)
         q = np.empty(d)
-        q[:s0] = hyper.q_market
+        q[:s0] = hyper.q_market * market_vol_scale(structure, market_mean, vol_scaling)
         q[s0:i0] = hyper.q_sector
         q[i0:] = hyper.q_issuer
         self.q = q

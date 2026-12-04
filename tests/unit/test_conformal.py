@@ -50,11 +50,27 @@ def _calibrator(cfg: LanternConfig, n: int = 4000, seed: int = 0) -> Calibrator:
 
 def test_backoff_and_staleness_monotonicity(cfg: LanternConfig) -> None:
     cal = _calibrator(cfg)
-    assert cal.stats[(4, 4)].source == "staleness"
+    assert cal.stats[(4, 4)].source == "rating"
     assert cal.stats[(0, 0)].source == "group"
     t = cal.table(0.9)
     assert np.all(np.diff(t, axis=0) >= 0)
     assert np.all(np.isfinite(t))
+
+
+def test_backoff_order_rating_then_staleness_then_global(cfg: LanternConfig) -> None:
+    rng = np.random.default_rng(1)
+    n = 3000
+    band = rng.integers(0, 5, n)
+    bucket = rng.integers(0, 4, n)
+    bucket[:20] = 4  # a rating bucket too small to stand alone
+    band[:20] = 0
+    cal = Calibrator.fit(np.abs(rng.normal(size=n)), band, bucket, 5, 5, cfg.calibration)
+    assert cal.stats[(0, 4)].source == "staleness"
+    assert cal.stats[(0, 4)].n == int(np.sum(band == 0))
+    tiny = Calibrator.fit(
+        np.abs(rng.normal(size=40)), np.zeros(40, int), np.zeros(40, int), 5, 5, cfg.calibration
+    )
+    assert tiny.stats[(1, 1)].source == "global"
 
 
 def test_tables_nested_across_levels(cfg: LanternConfig) -> None:

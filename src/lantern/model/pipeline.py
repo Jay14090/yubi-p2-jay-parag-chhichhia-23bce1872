@@ -41,6 +41,7 @@ from lantern.model.noise import fit_noise_curve, same_day_pairs
 from lantern.model.runner import FilterRun, ModelData, market_start, run_filter
 from lantern.model.spreads import trade_spreads
 from lantern.model.structure import DAYS_PER_YEAR, FactorStructure, RatingBook
+from lantern.pricing.universe import Universe
 
 FloatArray = NDArray[np.float64]
 IntArray = NDArray[np.int64]
@@ -121,6 +122,7 @@ class ModelFit:
     scale: ScaleModel
     run: FilterRun
     bonds: pd.DataFrame
+    universe: Universe
     timings: dict[str, float] = field(default_factory=dict)
     gated: pd.DataFrame = field(default_factory=pd.DataFrame)
 
@@ -217,6 +219,7 @@ def fit_model(
             market_mean,
             until_day=splits.train_end,
             psd_check_every=ss.psd_check_every,
+            vol_scaling=ss.market_vol_scaling,
         )
         n_first = int(np.searchsorted(data.day, splits.train_end, side="right"))
         feats_train = prior_features(
@@ -238,6 +241,7 @@ def fit_model(
         track=track,
         offsets=offsets,
         psd_check_every=ss.psd_check_every,
+        vol_scaling=ss.market_vol_scaling,
     )
     timings["filter"] = time.perf_counter() - t
 
@@ -296,6 +300,7 @@ def fit_model(
         scale=scale_model,
         run=final,
         bonds=market.bonds,
+        universe=ingest.universe,
         timings=timings,
         gated=gated,
     )

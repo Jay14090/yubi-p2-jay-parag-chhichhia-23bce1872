@@ -35,6 +35,12 @@ class SpreadEstimates:
     staleness: FloatArray
     issuer_staleness: FloatArray
     n_trades: IntArray
+    market: FloatArray
+    sector: FloatArray
+    issuer: FloatArray
+    loadings_idx: IntArray
+    loadings_w: FloatArray
+    covariance: FloatArray
 
 
 def spread_estimates(
@@ -72,6 +78,8 @@ def spread_estimates(
     r = book.rating[b] if rating is None else np.asarray(rating, dtype=np.int64)
     idx, w = st.loadings(b, as_of, r)
     common, common_var, effect, effect_var = flt.predict(b, idx, w)
+    x = flt.ordered_state()
+    market = w[:, 0] * x[idx[:, 0]] + w[:, 1] * x[idx[:, 1]]
     day = np.full(len(b), as_of, dtype=np.int64)
     offset = fit.prior.predict(prior_features(fit.bonds, b, day, r, st.sector_names))
     ref = np.full(len(b), fit.cfg.run.reference_notional_cr)
@@ -89,17 +97,23 @@ def spread_estimates(
     feats = scale_features(sd, staleness, issuer_staleness, run.trade_count[b], ref, r, tenor)
     sigma = fit.scale.predict(feats, sd)
     return SpreadEstimates(
-        as_of,
-        b,
-        common + offset + effect,
-        var,
-        sigma,
-        latent_var,
-        common,
-        offset,
-        effect,
-        r,
-        staleness,
-        issuer_staleness,
-        run.trade_count[b],
+        as_of=as_of,
+        bond=b,
+        mean=common + offset + effect,
+        var=var,
+        sigma=sigma,
+        latent_var=latent_var,
+        common_mean=common,
+        offset=offset,
+        bond_effect=effect,
+        rating=r,
+        staleness=staleness,
+        issuer_staleness=issuer_staleness,
+        n_trades=run.trade_count[b],
+        market=market,
+        sector=x[idx[:, 2]],
+        issuer=x[idx[:, 3]],
+        loadings_idx=idx,
+        loadings_w=w,
+        covariance=flt.P,
     )

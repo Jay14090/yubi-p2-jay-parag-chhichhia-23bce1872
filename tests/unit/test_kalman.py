@@ -7,7 +7,7 @@ import pytest
 
 from lantern.core.config import LanternConfig
 from lantern.core.errors import CovarianceError
-from lantern.model.kalman import NoiseCurve, ObservationBatch, SpreadFilter
+from lantern.model.kalman import NoiseCurve, ObservationBatch, SpreadFilter, market_vol_scale
 from lantern.model.noise import fit_noise_curve, same_day_pairs
 from tests.strategies import tiny_structure
 
@@ -150,3 +150,15 @@ def test_noise_curve_falls_back_with_few_pairs(cfg: LanternConfig) -> None:
     curve, pairs = fit_noise_curve(np.ones(3), np.ones(3), np.ones(3), cfg.state_space.noise)
     assert pairs == 3
     assert (curve.a, curve.c, curve.beta) == tuple(cfg.state_space.noise.init)
+
+
+def test_market_vol_scale_follows_bucket_level(cfg: LanternConfig) -> None:
+
+    st, _ = tiny_structure(cfg)
+    levels = np.linspace(50.0, 600.0, st.n_buckets)
+    mm = np.repeat(levels, st.n_nodes)
+    scale = market_vol_scale(st, mm).reshape(st.n_buckets, st.n_nodes)
+    assert np.all(np.diff(scale[:, 0]) > 0)
+    assert np.allclose(scale, scale[:, :1])
+    np.testing.assert_allclose(np.exp(np.mean(np.log(np.sqrt(scale[:, 0])))), 1.0)
+    np.testing.assert_allclose(market_vol_scale(st, mm, "none"), 1.0)

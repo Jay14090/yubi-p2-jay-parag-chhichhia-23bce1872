@@ -7,11 +7,13 @@ from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[2] / "src" / "lantern"
 INFERENCE_PACKAGES = ("core", "calendar", "ingest", "pricing", "curve", "model", "calibration")
+INFERENCE_MODULES = ("valuation.py",)
 FORBIDDEN_IMPORTS = ("lantern.synth", "lantern.evaluate", "lantern.bench", "lantern.report")
 
 
 def _inference_files() -> list[Path]:
     files = [p for pkg in INFERENCE_PACKAGES for p in (SRC / pkg).rglob("*.py")]
+    files += [SRC / name for name in INFERENCE_MODULES]
     assert files, "inference packages not found"
     return files
 
