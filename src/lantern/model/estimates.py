@@ -9,6 +9,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from lantern.core.errors import LookAheadError
+from lantern.model.covariance import Covariance
 from lantern.model.ml import prior_features, scale_features
 from lantern.model.pipeline import ModelFit
 from lantern.model.runner import NEVER
@@ -40,7 +41,7 @@ class SpreadEstimates:
     issuer: FloatArray
     loadings_idx: IntArray
     loadings_w: FloatArray
-    covariance: FloatArray
+    covariance: Covariance
 
 
 def spread_estimates(
@@ -115,5 +116,5 @@ def spread_estimates(
         issuer=x[idx[:, 3]],
         loadings_idx=idx,
         loadings_w=w,
-        covariance=flt.P,
+        covariance=flt.cov,
     )

@@ -163,7 +163,7 @@ def _comparables(fit: ModelFit, est: SpreadEstimates) -> list[str]:
     ridx, rw = st.loadings(rb, est.as_of, recent["rating_pred"].to_numpy(dtype=np.int64))
     P = est.covariance
     r_var = fit.noise.variance(recent["size_cr"].to_numpy(dtype=np.float64))
-    sub = P[ridx[:, :, None], ridx[:, None, :]]
+    sub = P.entries(ridx[:, :, None], ridx[:, None, :])
     y_var = np.einsum("nc,ncd,nd->n", rw, sub, rw) + fit.run.final.v[rb] + r_var  # type: ignore[union-attr]
     issuer_of_trade = st.bond_issuer[rb]
     sector_of_trade = st.bond_sector[rb]
@@ -176,7 +176,7 @@ def _comparables(fit: ModelFit, est: SpreadEstimates) -> list[str]:
             out.append("[]")
             continue
         hi_idx, hi_w = est.loadings_idx[k], est.loadings_w[k]
-        cross = P[hi_idx[None, :, None], ridx[cand][:, None, :]]
+        cross = P.entries(hi_idx[None, :, None], ridx[cand][:, None, :])
         cov = np.einsum("c,ncd,nd->n", hi_w, cross, rw[cand])
         cov = cov + np.where(rb[cand] == bond, fit.run.final.v[bond], 0.0)  # type: ignore[union-attr]
         weight = cov / y_var[cand]

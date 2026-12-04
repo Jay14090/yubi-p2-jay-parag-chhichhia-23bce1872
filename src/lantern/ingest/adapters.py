@@ -154,7 +154,7 @@ def _load_bonds(
     seen: set[str] = set()
     issue_dates = _parse_dates(frame["issue_date"])
     maturity_dates = _parse_dates(frame["maturity_date"])
-    for pos, (_, row) in enumerate(frame.iterrows()):
+    for pos, row in enumerate(frame.to_dict("records")):
         isin = str(row["isin"]).strip()
         try:
             if isin in seen:
@@ -211,9 +211,8 @@ def _load_bonds(
             (s["date"], s["fraction"]) for s in entry.pop("amortization_schedule") or ()
         )
         entry["steps"] = tuple((s["date"], s["rate"]) for s in entry.pop("step_schedule") or ())
-        series = pd.Series(entry, name=isin)
         try:
-            cf = bond_cashflows(series, cfg, calendar)
+            cf = bond_cashflows(entry, cfg, calendar, isin)
         except LanternError as exc:
             q.add("bonds", pos, isin, _short(exc))
             continue

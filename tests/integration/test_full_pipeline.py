@@ -130,3 +130,19 @@ def test_row_order_and_isin_labels_do_not_matter(
         ref[numeric], after[numeric], check_exact=False, rtol=1e-9, atol=1e-9
     )
     assert (ref["confidence_grade"] == after["confidence_grade"]).all()
+
+
+def test_face_value_scaling_leaves_prices_per_100_unchanged(
+    tmp_path: Path, small_market: Path, small_cfg: LanternConfig, baseline: tuple[int, pd.DataFrame]
+) -> None:
+    """INV-10 (face value): quoting every bond on a face of 1,000 or 1,00,000 instead of 100
+    changes no valuation, since prices, spreads and intervals are all per 100 face."""
+    as_of, before = baseline
+    for k, factor in enumerate((10.0, 1000.0)):
+        d = _copy(small_market / "data", tmp_path / f"face{k}")
+        bonds = pd.read_csv(d / "bonds.csv", dtype=str)
+        bonds["face_value"] = (bonds["face_value"].astype(float) * factor).map(repr)
+        bonds.to_csv(d / "bonds.csv", index=False)
+        after = _value(d, small_cfg, as_of)
+        numeric = before.select_dtypes(include=[np.number]).columns
+        pd.testing.assert_frame_equal(before[numeric], after[numeric], check_exact=True)

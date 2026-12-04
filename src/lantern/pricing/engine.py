@@ -111,6 +111,26 @@ class Batch:
     def _sum(self, values: FloatArray) -> FloatArray:
         return np.bincount(self.flow_req, weights=values, minlength=self.size)
 
+    def subset(self, rows: IntArray) -> tuple[Batch, IntArray]:
+        """The batch restricted to request ``rows`` (sorted), and the kept flow indices."""
+        counts = np.bincount(self.flow_req, minlength=self.size)
+        starts = np.cumsum(counts) - counts
+        c = counts[rows]
+        flows = np.repeat(starts[rows], c) + (
+            np.arange(int(c.sum())) - np.repeat(np.cumsum(c) - c, c)
+        )
+        sub = Batch(
+            self.bond[rows],
+            self.settle[rows],
+            self.accrued[rows],
+            self.compounding[rows],
+            np.repeat(np.arange(len(rows), dtype=np.int64), c),
+            self.times[flows],
+            self.curve_times[flows],
+            self.amounts[flows],
+        )
+        return sub, flows.astype(np.int64)
+
 
 def prepare(table: CashflowTable, bond: IntArray, settle: IntArray) -> Batch:
     """Expand requests into remaining flows with discount times and accrued interest."""
@@ -189,8 +209,11 @@ class SolveResult:
         return self.values
 
 
+Solver = Callable[[FloatArray], tuple[FloatArray, FloatArray]]
+
+
 def _safeguarded_newton(
-    fun: Callable[[FloatArray], tuple[FloatArray, FloatArray]],
+    make_fun: Callable[[IntArray | None], Solver],
     target: FloatArray,
     bracket: tuple[float, float],
     x0: float,
@@ -198,39 +221,53 @@ def _safeguarded_newton(
     max_iter: int,
 ) -> SolveResult:
     """Solve ``fun(x) = target`` for a decreasing ``fun``: Newton steps kept inside a shrinking
-    bracket, with bisection whenever Newton would leave it."""
+    bracket, with bisection whenever Newton would leave it.
+
+    ``make_fun(rows)`` returns the price-and-slope function restricted to request ``rows``
+    (``None`` for all). Whenever fewer than half of the rows still being evaluated are
+    unconverged, the evaluation set shrinks to the unconverged ones, so a few slow requests do
+    not keep the whole batch busy. The arithmetic for each request is unchanged."""
     n = len(target)
     lo = np.full(n, bracket[0])
     hi = np.full(n, bracket[1])
+    fun = make_fun(None)
     g_lo = fun(lo)[0] - target
     g_hi = fun(hi)[0] - target
     valid = (g_lo >= 0) & (g_hi <= 0) & np.isfinite(target)
     x = np.full(n, x0)
     converged = ~valid
+    rows = np.arange(n)
     for _ in range(max_iter):
-        active = ~converged
-        if not active.any():
+        open_rows = rows[~converged[rows]]
+        if len(open_rows) == 0:
             break
-        g, slope = fun(x)
-        g = g - target
-        lo = np.where(active & (g > 0), x, lo)
-        hi = np.where(active & (g <= 0), x, hi)
+        if len(open_rows) < 0.5 * len(rows):
+            rows, fun = open_rows, make_fun(open_rows)
+        act = ~converged[rows]
+        xr, lr, hr = x[rows], lo[rows], hi[rows]
+        g, slope = fun(xr)
+        g = g - target[rows]
+        lr = np.where(act & (g > 0), xr, lr)
+        hr = np.where(act & (g <= 0), xr, hr)
         with np.errstate(divide="ignore", invalid="ignore"):
-            newton = x - g / slope
-        inside = np.isfinite(newton) & (newton > lo) & (newton < hi)
-        step_to = np.where(inside, newton, 0.5 * (lo + hi))
-        done = active & (np.abs(step_to - x) < tol)
-        x = np.where(active, step_to, x)
-        converged = converged | done
+            newton = xr - g / slope
+        inside = np.isfinite(newton) & (newton > lr) & (newton < hr)
+        step_to = np.where(inside, newton, 0.5 * (lr + hr))
+        done = act & (np.abs(step_to - xr) < tol)
+        x[rows] = np.where(act, step_to, xr)
+        lo[rows], hi[rows] = lr, hr
+        converged[rows] = converged[rows] | done
     return SolveResult(x, converged & valid)
 
 
 def yield_from_dirty(
     b: Batch, dirty: FloatArray, tol: float, max_iter: int, bracket: tuple[float, float]
 ) -> SolveResult:
-    return _safeguarded_newton(
-        lambda y: _price_and_slope(b, y), np.asarray(dirty, float), bracket, 0.05, tol, max_iter
-    )
+    def make(rows: IntArray | None) -> Solver:
+        sub = b if rows is None else b.subset(rows)[0]
+        return lambda y: _price_and_slope(sub, y)
+
+    return _safeguarded_newton(make, np.asarray(dirty, float), bracket, 0.05, tol, max_iter)
 
 
 def dirty_from_zspread(b: Batch, zero_rates: FloatArray, z: FloatArray) -> FloatArray:
@@ -255,14 +292,14 @@ def zspread_from_dirty(
     max_iter: int,
     bracket: tuple[float, float],
 ) -> SolveResult:
-    return _safeguarded_newton(
-        lambda z: _zprice_and_slope(b, zero_rates, z),
-        np.asarray(dirty, float),
-        bracket,
-        0.0,
-        tol,
-        max_iter,
-    )
+    def make(rows: IntArray | None) -> Solver:
+        if rows is None:
+            return lambda z: _zprice_and_slope(b, zero_rates, z)
+        sub, flows = b.subset(rows)
+        zr = zero_rates[flows]
+        return lambda z: _zprice_and_slope(sub, zr, z)
+
+    return _safeguarded_newton(make, np.asarray(dirty, float), bracket, 0.0, tol, max_iter)
 
 
 def spread_duration(b: Batch, zero_rates: FloatArray, z: FloatArray) -> FloatArray:

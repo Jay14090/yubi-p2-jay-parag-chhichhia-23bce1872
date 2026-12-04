@@ -73,6 +73,7 @@ def estimate_hyper(
             until_day=train_end,
             psd_check_every=10 * cfg.psd_check_every,
             vol_scaling=cfg.market_vol_scaling,
+            covariance=cfg.covariance_kind(len(data.structure.issuer_ids)),
         )
         return -run.loglik / max(run.n_loglik, 1)
 

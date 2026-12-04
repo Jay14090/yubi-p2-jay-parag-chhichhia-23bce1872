@@ -274,6 +274,38 @@ def stress(
     console.print(f"wrote {out / 'stress.json'}")
 
 
+@app.command()
+def bench(
+    data: Path = DATA_OPTION,
+    truth: Path | None = TRUTH_OPTION,
+    out: Path = typer.Option(Path("bench"), help="directory for results.json and results.md"),
+    quick: bool = typer.Option(False, help="small scale tiers only (1k and 5k bonds)"),
+    config: Path = CONFIG_OPTION,
+    verbose: bool = typer.Option(False, "--verbose", "-v"),
+) -> None:
+    """Measure accuracy, calibration, latency, filter cost, pricing parity and scale."""
+    from lantern.app import json_safe
+    from lantern.bench.harness import QUICK_TIERS, TIERS, run_bench
+    from lantern.bench.markdown import render
+
+    _setup_logging(verbose)
+    t0 = time.perf_counter()
+    try:
+        cfg = load_config(config)
+        results = run_bench(cfg, data, _truth_or_none(truth), tiers=QUICK_TIERS if quick else TIERS)
+    except LanternError as exc:
+        console.print(f"[red]error:[/red] {exc}")
+        raise typer.Exit(code=1) from exc
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "results.json").write_text(
+        json.dumps(json_safe(results), indent=2) + "\n", encoding="utf-8"
+    )
+    (out / "results.md").write_text(render(results), encoding="utf-8")
+    console.print(
+        f"wrote {out / 'results.json'} and {out / 'results.md'} in {time.perf_counter() - t0:.0f} s"
+    )
+
+
 def main() -> None:
     app()
 

@@ -144,6 +144,14 @@ class StateSpaceConfig(_Strict):
     robust: RobustConfig
     psd_check_every: int = Field(gt=0)
     market_vol_scaling: Literal["level", "none"] = "level"
+    covariance: Literal["dense", "factor", "auto"] = "auto"
+    factor_above_issuers: int = Field(default=600, ge=0)
+
+    def covariance_kind(self, n_issuers: int) -> str:
+        """``auto`` keeps the exact dense covariance up to ``factor_above_issuers``."""
+        if self.covariance != "auto":
+            return self.covariance
+        return "factor" if n_issuers > self.factor_above_issuers else "dense"
 
     @model_validator(mode="after")
     def _check(self) -> StateSpaceConfig:

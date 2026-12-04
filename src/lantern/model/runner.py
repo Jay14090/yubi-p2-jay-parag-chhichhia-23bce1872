@@ -127,6 +127,7 @@ def run_filter(
     offsets: FloatArray | None = None,
     psd_check_every: int = 25,
     vol_scaling: str = "level",
+    covariance: str = "dense",
 ) -> FilterRun:
     """Filter all trades (or those up to ``until_day``) and return causal predictions.
 
@@ -134,7 +135,7 @@ def run_filter(
     ``[lo, hi]``; ``track`` lists bonds whose posterior latent spread is recorded at every
     processed close."""
     st = data.structure
-    flt = SpreadFilter(st, hyper, noise, robust, market_mean, vol_scaling)
+    flt = SpreadFilter(st, hyper, noise, robust, market_mean, vol_scaling, covariance)
     book = RatingBook.start(st, data.scale)
     n = data.n
     run = FilterRun(
