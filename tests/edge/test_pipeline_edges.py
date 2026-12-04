@@ -58,3 +58,32 @@ def test_single_bond_issuer_alone_in_its_sector(
     assert np.isfinite(float(new["clean_price"]))
     assert "rating_matrix_fallback" in new["method_flags"]
     assert new["spread_hi_90"] - new["spread_lo_90"] > old["spread_hi_90"] - old["spread_lo_90"]
+
+
+def test_issuer_default_is_valued_finite_and_wide(
+    tmp_path: Path, small_market: Path, small_cfg: LanternConfig
+) -> None:
+    """An issuer downgraded to D the day before valuation: every bond still has a finite
+    price, its spread and 90% band widen, and it is flagged for review."""
+    d = tmp_path / "data"
+    shutil.copytree(small_market / "data", d)
+    ingest = load_market(d, small_cfg)
+    as_of = int(ingest.market.trades["day"].max()) + 1
+    before = value_as_of(ingest, small_cfg, as_of).set_index("isin")
+    issuer = before["issuer_id"].value_counts().index[0]
+    ratings = pd.read_csv(d / "ratings.csv", dtype=str)
+    row = {
+        "date": str(from_days(as_of - 1)),
+        "issuer_id": issuer,
+        "old_rating": before.loc[before["issuer_id"] == issuer, "rating"].iloc[0],
+        "new_rating": "D",
+        "agency": "TEST",
+    }
+    pd.concat([ratings, pd.DataFrame([row])]).to_csv(d / "ratings.csv", index=False)
+    after = value_as_of(load_market(d, small_cfg), small_cfg, as_of).set_index("isin")
+    hit = before.index[before["issuer_id"] == issuer]
+    assert np.isfinite(after.select_dtypes(include=[np.number]).to_numpy(dtype=float)).all()
+    assert (after.loc[hit, "rating"] == "D").all()
+    assert after.loc[hit, "method_flags"].str.contains("post_rating_action").all()
+    assert (after.loc[hit, "z_spread_bps"] > before.loc[hit, "z_spread_bps"]).all()
+    assert (_width(after.loc[hit]) > _width(before.loc[hit])).all()

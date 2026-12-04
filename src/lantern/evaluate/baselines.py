@@ -6,8 +6,8 @@
    previous ``window`` trading days, falling back to the rating bucket and then all trades,
    with a fixed band.
 3. ``gbm_gaussian``: gradient boosting on bond characteristics plus the two values above,
-   trained on the training block, with Gaussian intervals from the training residual
-   standard deviation (no conformal step).
+   trained on the training block, with Gaussian intervals from the residual standard
+   deviation on the calibration block (out of sample; no conformal step).
 
 A fixed band's half-width at each level is the conformal quantile of absolute errors on the
 calibration block: the most generous reading of "a naive fixed band".
@@ -106,9 +106,16 @@ def baseline_predictions(fit: ModelFit) -> dict[str, FloatArray]:
 
 
 def gbm_baseline(
-    fit: ModelFit, preds: dict[str, FloatArray], train: NDArray[np.bool_], levels: tuple[float, ...]
+    fit: ModelFit,
+    preds: dict[str, FloatArray],
+    train: NDArray[np.bool_],
+    calib: NDArray[np.bool_],
+    levels: tuple[float, ...],
 ) -> tuple[FloatArray, FloatArray]:
-    """(prediction, (n, L) half-widths) of the gradient-boosting Gaussian baseline."""
+    """(prediction, (n, L) half-widths) of the gradient-boosting Gaussian baseline.
+
+    The residual spread is measured on the calibration block: in-sample residuals of a
+    boosted model are optimistic and would make the baseline's intervals too narrow."""
     t = fit.trades
     feats = prior_features(
         fit.bonds,
@@ -134,6 +141,7 @@ def gbm_baseline(
     )
     model.fit(feats.loc[ok, cols], y[ok])
     pred = np.asarray(model.predict(feats[cols]), dtype=np.float64)
-    sd = float(np.std(y[ok] - pred[ok]))
+    held = calib & np.isfinite(y)
+    sd = float(np.std(y[held] - pred[held])) if held.any() else float(np.std(y[ok] - pred[ok]))
     half = np.array([norm.ppf(0.5 + lv / 2) * sd for lv in levels])
     return pred, np.tile(half, (len(pred), 1))

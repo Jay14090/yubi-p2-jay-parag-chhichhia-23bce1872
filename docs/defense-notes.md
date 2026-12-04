@@ -7,8 +7,9 @@ Numbers come from `bench/results.json` (sample market, test block). Drills are i
 
 1. **Why a state-space model and not just gradient boosting?** Illiquid bonds need
    information from related bonds' trades, propagated the day it arrives, with a variance
-   that grows with staleness. The Kalman filter does that exactly; boosting does not
-   (ADR 0001). GBM baseline MAE 28.1 bps against 17.3 for Lantern.
+   that grows with staleness. The Kalman filter does that in closed form; boosting does not
+   (ADR 0001). The variance is exact for the factors; the bond effects' cross-covariance with
+   them is dropped, which errs wide. GBM baseline MAE 28.1 bps against 17.3 for Lantern.
 2. **What exactly does conformal guarantee?** For exchangeable calibration and test points,
    P(y in interval) >= level, marginally, in finite samples, with no distributional
    assumption (`calibration/conformal.py`). Mondrian makes it hold within each staleness x
@@ -18,8 +19,9 @@ Numbers come from `bench/results.json` (sample market, test block). Drills are i
    sample's HY bucket covers 0.78 instead of 0.90.
 4. **Why does exchangeability fail and what does ACI do?** Regimes shift, so calibration
    errors stop resembling today's. ACI raises the level after misses and lowers it after
-   covers, guaranteeing long-run miss rate -> target under any shift (ADR 0005). Test
-   coverage: ACI 0.901, static Mondrian 0.881.
+   covers; without clipping the average miss rate over T trades is within about
+   1 / (gamma T) of the target under any shift (0.04 at T = 4,576), so the evidence is the
+   measured coverage (ADR 0005). Test coverage: ACI 0.901, static Mondrian 0.881.
 5. **Marginal vs conditional coverage?** Marginal averages over all bonds; conditional would
    hold per bond. Mondrian groups are a practical middle ground; the per-bucket tables in the
    report show where coverage is short.
@@ -30,8 +32,9 @@ Numbers come from `bench/results.json` (sample market, test block). Drills are i
    baselines.
 7. **An issuer default?** It arrives as a rating action to D: the issuer factor's variance
    jumps by notches x `rating_shock`, the bond moves to the HY market factor from the next
-   day, and post-default trades update the issuer factor fast. The synthetic market includes
-   defaults.
+   day, and post-default trades update the issuer factor fast. The generator simulates HY
+   defaults (2% a year) but none occurred in the sample, so the path is covered by
+   `tests/edge/test_pipeline_edges.py::test_issuer_default_is_valued_finite_and_wide`.
 8. **How is look-ahead avoided?** Snapshots cut every table at the as-of date; each day is
    predicted before it is used to update; ratings apply from the next day; MLE, the noise
    curve and the HGB models see the training block only. Proven by appending arbitrary
@@ -71,8 +74,8 @@ Numbers come from `bench/results.json` (sample market, test block). Drills are i
 21. **What does the grade mean?** A first-match rule on 90% width and effective observations
     (`calibration/intervals.py`); it is a ranking of reliability, not a probability.
 22. **Is the factor covariance an approximation?** Yes: issuer-issuer covariances are implied
-    through the systematic factors; everything else is exact and the matrix stays PSD
-    (ADR 0009). It is used only above 600 issuers and matches the dense filter on the sample.
+    through the systematic factors; the other blocks are exact and the matrix stays PSD
+    (ADR 0009). As in the dense filter, the bond effects' cross-covariance is not carried. It is used only above 600 issuers and matches the dense filter on the sample.
 23. **Determinism?** Seeds for generator, splits and HGB; stable sorts; BLAS threads capped;
     byte-identical outputs tested (INV-1).
 24. **What is not handled?** Embedded options (flagged, valued to maturity), ex-coupon
@@ -93,3 +96,28 @@ Each drill changes only config or data, re-runs, and prints before/after values.
 | 4 | `lantern stress --scenario liquidity_drought` | mean 90% width rises and grades move from A/B to C/D over 30 days |
 | 5 | One bond switched from semi-annual ACT/ACT to annual 30/360 | accrued and clean price change; checked against QuantLib |
 | 6 | A new issuer with no history | wide interval, `sector_proxy` or `rating_matrix_fallback` flag, grade C/D |
+
+## 3. Known limitations (say them before being asked)
+
+- **The sample test block shaped the design.** Level-scaled volatility and the rating-first
+  Mondrian back-off were added after looking at HY test coverage (audit log, incident 7).
+  The clean out-of-sample check is the untouched-markets table in `bench/results.md`: seeds
+  first run after the configuration was frozen.
+- **Wilson intervals assume independent trades.** Misses cluster by day and issuer, so the
+  true uncertainty of each coverage figure is wider than the printed interval.
+- **Maximum likelihood is early-stopped.** `mle_max_iter` = 5 L-BFGS-B iterations (about 49
+  filter passes with finite-difference gradients) fits the run budget; the optimiser has not
+  converged. Conformal calibration absorbs the resulting
+  width error; the point estimate is the cost.
+- **The scale model is trained on the training block's one-step-ahead errors.** They are
+  causal, but the hyperparameters and the ML prior were fitted on the same block, so the
+  errors can understate the scale out of sample; the conformal multipliers, fitted on the calibration block,
+  correct the level but not the shape.
+- **Stress coverage is diluted.** Post-shock coverage averages over all test trades, most of
+  them unaffected by a sector or credit shock; `rate_shock` moves the curve, not z-spreads, so
+  spread coverage is unchanged by construction and the scenario tests the pricing path.
+- **Benchmark tiers keep trade density constant.** 100k bonds have proportionally more
+  trades, so the scale numbers do not show a sparser market's behaviour.
+- **Conventions to verify.** The day-count fallback is ACT/ACT-ICMA (SEBI prescribes actual/
+  actual with 366-day leap years) and the holiday file is a demonstration calendar
+  (`docs/conventions.md`).

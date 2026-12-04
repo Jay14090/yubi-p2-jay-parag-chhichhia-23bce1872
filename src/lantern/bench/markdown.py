@@ -170,6 +170,34 @@ def render(r: dict[str, Any]) -> str:
             ],
         )
     )
+    fresh = r.get("fresh") or {}
+    if fresh:
+        seeds = ", ".join(str(x["seed"]) for x in fresh["runs"])
+        n = sum(x["n_test"] for x in fresh["runs"])
+        lines += [
+            "",
+            f"## Untouched markets (seeds {seeds}; {n} test trades)",
+            "",
+            "Sample-sized markets simulated with seeds first run after the configuration was "
+            "frozen; nothing was tuned on them. Means over the markets; 90% coverage pooled.",
+            "",
+        ]
+        lines.append(
+            _table(
+                ["method", "MAE", "MAE vs truth", "90% coverage", "90% width", "CRPS"],
+                [
+                    [
+                        k,
+                        v["mae_bps"],
+                        v["mae_vs_truth_bps"],
+                        f"{v['coverage_90']:.3f}",
+                        v["width_90_bps"],
+                        v["crps_bps"],
+                    ]
+                    for k, v in fresh["summary"].items()
+                ],
+            )
+        )
     lat, flt = r["latency"], r["filter"]
     lines += [
         "",

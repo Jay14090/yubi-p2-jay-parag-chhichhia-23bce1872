@@ -65,6 +65,19 @@ TIERS = (
 )
 QUICK_TIERS = (Tier(1_000, 250, 101), Tier(5_000, 250, 102))
 
+# Seeds first run after the design and configuration were frozen (2026-12-04). The sample
+# test block informed several design choices (docs/ai-audit-log.md, incident 7); these
+# markets did not, so they are the untouched out-of-sample check.
+FRESH_SEEDS = (2027, 2028, 2029)
+FRESH_METHODS = (
+    "lantern_mondrian",
+    "lantern_static",
+    "lantern_aci",
+    "last_trade",
+    "matrix",
+    "gbm_gaussian",
+)
+
 
 def _timed[T](fn: Callable[[], T]) -> tuple[T, float]:
     t = time.perf_counter()
@@ -373,6 +386,46 @@ def filter_cost_single(fit: ModelFit) -> dict[str, float]:
     return {"pass_s": sec}
 
 
+# ----- fresh markets ------------------------------------------------------------------------
+def fresh_market(cfg: LanternConfig, seed: int, work: Path) -> dict[str, Any]:
+    """Backtest on a newly simulated sample-sized market with the frozen configuration."""
+    data, truth = work / f"fresh_{seed}" / "data", work / f"fresh_{seed}" / "truth"
+    write_output(generate(cfg, seed=seed), data, truth)
+    res = run_pipeline(cfg, data, truth, ablations=False, stress=False)
+    bt = res.results["backtest"]
+    methods = {}
+    for name in FRESH_METHODS:
+        m = bt["methods"][name]
+        methods[name] = {
+            "mae_bps": m["spread"]["mae"],
+            "mae_vs_truth_bps": m.get("spread_vs_truth", {}).get("mae"),
+            "coverage_90": m["coverage"]["0.90"],
+            "width_90_bps": m["mean_width_bps"]["0.90"],
+            "crps_bps": m.get("crps_bps"),
+        }
+    shutil.rmtree(work / f"fresh_{seed}", ignore_errors=True)
+    return {"seed": seed, "n_test": bt["n_test"], "methods": methods}
+
+
+def fresh_summary(runs: list[dict[str, Any]]) -> dict[str, Any]:
+    """Per-method means over the fresh markets (coverage pooled over all test trades)."""
+    out: dict[str, Any] = {}
+    for name in FRESH_METHODS:
+        rows = [r["methods"][name] for r in runs]
+        covered = sum(r["coverage_90"]["covered"] for r in rows)
+        n = sum(r["coverage_90"]["n"] for r in rows)
+        crps = [r["crps_bps"] for r in rows if r["crps_bps"] is not None]
+        truth = [r["mae_vs_truth_bps"] for r in rows if r["mae_vs_truth_bps"] is not None]
+        out[name] = {
+            "mae_bps": float(np.mean([r["mae_bps"] for r in rows])),
+            "mae_vs_truth_bps": float(np.mean(truth)) if truth else None,
+            "coverage_90": covered / n,
+            "width_90_bps": float(np.mean([r["width_90_bps"] for r in rows])),
+            "crps_bps": float(np.mean(crps)) if crps else None,
+        }
+    return out
+
+
 # ----- driver -------------------------------------------------------------------------------
 def run_bench(
     cfg: LanternConfig,
@@ -380,6 +433,7 @@ def run_bench(
     truth_dir: Path | None,
     *,
     tiers: tuple[Tier, ...] = TIERS,
+    fresh_seeds: tuple[int, ...] = FRESH_SEEDS,
 ) -> dict[str, Any]:
     t0 = time.perf_counter()
     res = run_pipeline(cfg, data_dir, truth_dir)
@@ -392,6 +446,8 @@ def run_bench(
     }
     work = Path(tempfile.mkdtemp(prefix="lantern-bench-"))
     try:
+        runs = [fresh_market(cfg, seed, work) for seed in fresh_seeds]
+        results["fresh"] = {"runs": runs, "summary": fresh_summary(runs)} if runs else {}
         results["scale"] = {t.name: scale_tier(cfg, t, res.fit.estimate.hyper, work) for t in tiers}
     finally:
         shutil.rmtree(work, ignore_errors=True)

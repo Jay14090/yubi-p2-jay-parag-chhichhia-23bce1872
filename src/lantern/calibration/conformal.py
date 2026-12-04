@@ -207,3 +207,11 @@ class ACIState:
         alpha = 1.0 - self.level + self.gamma * excess
         self.level = np.clip(1.0 - alpha, self.min_level, self.max_level)
         self.history.append(self.level.copy())
+
+
+def finite_multipliers(m: FloatArray, scores: FloatArray) -> FloatArray:
+    """Replace infinite multipliers (group too small for the level) by the largest
+    calibration score. One rule for the backtest, the ACI stream and live valuation, so
+    the procedure that is scored is the one that is deployed. Nesting across levels is
+    kept because every finite group multiplier is at most the largest score."""
+    return np.where(np.isfinite(m), m, float(np.nanmax(scores)))

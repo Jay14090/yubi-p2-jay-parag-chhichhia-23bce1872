@@ -161,3 +161,24 @@ def test_live_valuation_uses_every_trade_including_cold_start_issuers(
     assert len(seen) > 0
     assert (seen["staleness_days"] >= 0).all()
     assert not seen["method_flags"].str.contains("rating_matrix_fallback").any()
+
+
+def test_live_valuation_survives_aci_levels_at_the_cap(
+    small_market: Path, small_cfg: LanternConfig, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """INV-14: when ACI pushes the levels to their cap, small Mondrian groups have no finite
+    conformal quantile; valuation uses the same finite rule as the backtest instead of
+    failing the whole universe, and every interval stays finite and nested."""
+    from lantern.model.pipeline import fit_model  # noqa: PLC0415
+    from lantern.valuation import LiveCalibration, live_calibration, value_universe  # noqa: PLC0415
+
+    ingest = load_market(small_market / "data", small_cfg)
+    fit = fit_model(ingest, small_cfg, hold_out_cold_start=False)
+    live = live_calibration(fit)
+    cap = small_cfg.calibration.aci.max_level
+    monkeypatch.setattr(LiveCalibration, "levels", lambda self: (cap, cap, cap))
+    frame = value_universe(fit, live)
+    lo = frame[[f"spread_lo_{k}" for k in (80, 90, 95)]].to_numpy()
+    hi = frame[[f"spread_hi_{k}" for k in (80, 90, 95)]].to_numpy()
+    assert np.isfinite(lo).all() and np.isfinite(hi).all()
+    assert (np.diff(hi, axis=1) >= -1e-9).all()
