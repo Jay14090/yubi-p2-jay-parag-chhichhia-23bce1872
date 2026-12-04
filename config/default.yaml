@@ -171,7 +171,7 @@ calibration:
   levels: [0.80, 0.90, 0.95]           # nominal coverage of reported intervals
   headline_level: 0.90                 # level used for grades and headline metrics
   staleness_edges_days: [3, 10, 30, 90]  # Mondrian liquidity bands: <3, 3-10, 10-30, 30-90, 90+
-  min_group_size: 60                   # smaller Mondrian groups back off to staleness-only, then global
+  min_group_size: 60                   # smaller groups back off to rating bucket, then staleness band, then global
   aci:
     gamma: 0.005                       # step size of the online miscoverage update
     max_level: 0.995                   # cap on the adaptive level, keeps intervals finite
