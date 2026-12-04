@@ -5,7 +5,7 @@ All conventions are configuration (`config/default.yaml`, section `conventions` 
 
 | Convention | Default | Notes |
 |---|---|---|
-| Day count | per bond: ACT/ACT-ICMA, ACT/365F, ACT/360, 30/360, 30E/360 | ICMA uses reference periods, so stubs accrue correctly |
+| Day count | per bond: ACT/ACT-ICMA, ACT/365F, ACT/360, 30/360, 30E/360 | ICMA uses reference periods, so stubs accrue correctly. The fallback for a bond with no day count is ACT/ACT-ICMA; SEBI's day-count circular (2013) prescribes actual/actual with 366-day leap years for listed debt, which is close but not identical: verify before production use |
 | Coupon frequency | per bond: 1, 2, 4, 12; 0 for zero coupon | |
 | Business-day convention | per bond: following, modified following, preceding, unadjusted | applied to coupon dates |
 | Maturity adjustment | preceding | redemption on a holiday moves to the previous working day |

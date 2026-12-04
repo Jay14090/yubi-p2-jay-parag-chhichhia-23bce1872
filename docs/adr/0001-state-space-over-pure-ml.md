@@ -14,8 +14,10 @@ updates them with each day's trades. Gradient boosting is used only for the cros
 prior of the bond effect (ADR 0003) and for the score scale used by conformal calibration.
 
 ## Consequences
-- Information flows from a traded bond to untraded bonds through shared factors, with exact
-  posterior variances; staleness widens uncertainty automatically (INV-7, INV-8).
+- Information flows from a traded bond to untraded bonds through shared factors, with
+  closed-form posterior variances (exact for the factors; the bond effects' cross-covariance
+  with the factors is not carried, which overstates a traded bond's next-trade variance,
+  `model/kalman.py`); staleness widens uncertainty automatically (INV-7, INV-8).
 - Every estimate decomposes into market, sector, issuer, bond and ML parts (the report's
   decomposition bar).
 - A pure ML model has no notion of "time since the last informative trade" except as a

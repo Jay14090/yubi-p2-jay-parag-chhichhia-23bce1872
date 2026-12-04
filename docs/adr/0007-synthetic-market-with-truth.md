@@ -12,7 +12,8 @@ check) and against the hidden truth.
 The generator uses dynamics the model does not assume: concave tenor curves instead of
 linear nodes, AR(1) factors instead of random walks, Student-t issuer jumps, regime-switching
 volatility, a sector stress episode, a nonlinear liquidity premium in an unobservable
-activity level, defaults and bad prints. The model still beats every baseline. The
+activity level, defaults (2% a year for HY issuers; none happened to occur in the sample) and
+bad prints. The model still beats every baseline. The
 high-yield shortfall found this way (incident 7) is a misspecification the simulator was
 able to expose.
 

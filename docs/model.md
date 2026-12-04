@@ -98,8 +98,11 @@ point. Groups are staleness band x rating bucket, with back-off below `min_group
 over staleness and over levels (nesting, INV-6, INV-7).
 
 **ACI.** For each level, alpha <- alpha + gamma (alpha_target - miss_t), applied per observed
-trade (gamma = 0.005, level clipped to [0.5, 0.995]). This guarantees
-|mean miss rate - alpha_target| -> 0 over time under any shift, not a per-trade probability.
+trade (gamma = 0.005, level clipped to [0.5, 0.995]). Without clipping, Gibbs and Candes
+(2021) bound |mean miss rate - alpha_target| over any T consecutive trades by about
+1 / (gamma T) under any shift: about 0.04 over the 4,576 test trades, loose at this horizon,
+and it is a frequency over time, not a per-trade probability. Clipping voids the formal bound
+whenever a level sits at a clip, so the reported numbers are empirical coverage.
 
 **Spread to price.** Spread bounds y_hat +/- q sigma (sigma including curve variance) are
 repriced exactly through the cash flows to give price and yield bounds (ADR 0006).
