@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from itertools import pairwise
 from pathlib import Path
 from typing import Any, Literal
 
@@ -155,14 +156,21 @@ class StateSpaceConfig(_Strict):
 
     @model_validator(mode="after")
     def _check(self) -> StateSpaceConfig:
-        if self.tenor_nodes != sorted(self.tenor_nodes) or len(self.tenor_nodes) < 1:
-            raise ValueError("tenor_nodes must be a non-empty increasing list")
+        nodes = self.tenor_nodes
+        if len(nodes) < 2 or nodes[0] <= 0 or any(b <= a for a, b in pairwise(nodes)):
+            raise ValueError("tenor_nodes must be at least two strictly increasing positive tenors")
         unknown = set(self.estimate) - set(HyperValues.model_fields)
         if unknown:
             raise ValueError(f"unknown hyperparameters to estimate: {sorted(unknown)}")
         missing = set(self.estimate) - set(self.hyper_bounds)
         if missing:
             raise ValueError(f"estimated hyperparameters need bounds: {sorted(missing)}")
+        for name, (lo, hi) in self.hyper_bounds.items():
+            if not 0 < lo < hi:
+                raise ValueError(f"hyper_bounds.{name} must satisfy 0 < lower < upper")
+            init = getattr(self.hyper_init, name, None)
+            if name in self.estimate and init is not None and not lo <= init <= hi:
+                raise ValueError(f"hyper_init.{name}={init} lies outside hyper_bounds {lo, hi}")
         if self.burn_in_days < self.init_days:
             raise ValueError("burn_in_days must be at least init_days")
         if self.robust.gate_k <= self.robust.huber_k:
