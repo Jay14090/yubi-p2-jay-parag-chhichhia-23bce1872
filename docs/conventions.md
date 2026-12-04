@@ -18,7 +18,7 @@ All conventions are configuration (`config/default.yaml`, section `conventions` 
 | Spread | continuously compounded z-spread over the fitted NSS zero curve, bps | |
 | Ratings | 18-notch scale AAA to D, agency suffixes normalised; buckets AAA, AA, A, BBB, HY | rating actions take effect from the next trading day; a bond starts at the `old_rating` of its issuer's first action (the master rating only when the issuer has no actions) |
 | Trade sizes | notional in rupees; models use crore (1e7) | |
-| Dates | ISO dates; timestamps are converted to dates in exchange time | stored as int days since 1970-01-01 |
+| Dates | ISO dates; timestamps are converted to dates in exchange time; naive timestamps are exchange-local, offset-carrying ones keep their offset | stored as int days since 1970-01-01 |
 
 Ex-coupon periods are not modelled (accrued is never negative); calls and puts are flagged
 (`callable`) but valued to maturity. Both are listed as limitations in SUBMISSION.md.

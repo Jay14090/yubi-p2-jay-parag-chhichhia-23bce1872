@@ -243,3 +243,16 @@ def test_bond_rating_seeded_before_first_action(tmp_path: Path, cfg: LanternConf
 def cfg_ordinal(cfg: LanternConfig, rating: str) -> int:
     return RatingScale.from_config(cfg.ratings).ordinal(rating)
 
+
+def test_mixed_timezone_stamps(tmp_path: Path, cfg: LanternConfig) -> None:
+    """Naive stamps are local; offset-carrying stamps keep their offset; junk is quarantined."""
+    base = pd.read_csv(write_dir(tmp_path / "a", "csv") / "trades.csv", dtype=str)
+    mixed = base.copy()
+    mixed.loc[0, "Trade Time"] = "2026-06-01 04:45+00:00"  # = 10:15 IST, same as row 0
+    mixed.loc[5, "Trade Time"] = "not a date"
+    res = load_market(write_dir(tmp_path / "b", "csv", trades=mixed), cfg)
+    ref = load_market(tmp_path / "a", cfg)
+    first = res.market.trades[res.market.trades["isin"] == "INE001A07AA1"]
+    assert first["ts"].iloc[0] == ref.market.trades["ts"].iloc[0]
+    assert "unparseable timestamp" in set(res.quarantine["reason"])
+    assert any("mix timezones" in note for note in res.inferences)
