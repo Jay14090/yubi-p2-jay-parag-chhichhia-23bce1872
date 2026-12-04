@@ -30,7 +30,7 @@ SECTIONS = (
 )
 # Figures in section 6 that are not benchmark outputs: hardware, data sizes, the Docker timing
 # measured with `make run` (README), counts and labels.
-NOT_MEASURED = {"12650", "16", "11", "3.12", "55", "30", "90", "1.0e-9", "100"}
+NOT_MEASURED = {"12650", "16", "11", "3.12", "49", "90", "1.0e-9", "100"}
 
 
 def _numbers(obj: Any) -> list[float]:

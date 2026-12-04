@@ -45,7 +45,7 @@ i7-12650H, 16 GB, Windows 11, Python 3.12; `bench/results.json`. Synthetic sampl
 | rating matrix | 38.66 | 35.34 | 0.844 | 136.0 | – |
 | GBM, Gaussian | 28.13 | 23.89 | 0.927 | 136.0 | 20.89 |
 
-ACI 90% coverage: AAA 0.889, AA 0.923, A 0.907, BBB 0.915, HY 0.810; staleness 90d+ 0.947; cold-start issuers 0.94. That test block informed two design choices, so three untouched markets (seeds first run after the freeze) are the clean check: MAE 15.42 (truth 6.90) vs last trade 22.97 and GBM 23.75; 90% coverage Mondrian 0.913, ACI 0.900; CRPS 11.46 vs 19.47. QuantLib parity: max clean difference 1.0e-9 per 100. Offline Docker run 55 s. 100k bonds: fit 9.4 s, valuation 2.8 s (27,021 bonds/s); 20k bonds × 750 days with maximum likelihood: fit 135 s.
+ACI 90% coverage: AAA 0.889, AA 0.923, A 0.907, BBB 0.915, HY 0.810; staleness 90d+ 0.947; cold-start issuers 0.94. That test block informed two design choices, so three untouched markets (seeds first run after the freeze) are the clean check: MAE 15.42 (truth 6.90) vs last trade 22.97 and GBM 23.75; 90% coverage Mondrian 0.913, ACI 0.900; CRPS 11.46 vs 19.47. QuantLib parity: max clean difference 1.0e-9 per 100. Offline Docker run 49 s. 100k bonds: fit 9.4 s, valuation 2.8 s (27,021 bonds/s); 20k bonds × 750 days with maximum likelihood: fit 135 s.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 

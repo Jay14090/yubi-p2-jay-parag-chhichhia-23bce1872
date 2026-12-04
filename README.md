@@ -14,7 +14,7 @@ make run
 This builds the image and runs the full demo offline (`--network none`, no API keys):
 load the sample market, fit, walk-forward evaluate against baselines, ablations and
 stress scenarios, value the universe, and write `out/report.html` plus a terminal summary.
-Measured on an i7-12650H: warm build 30 s, run 55 s (cold build about 5 min, mostly
+Measured on an i7-12650H: warm build 30 s, run 49 s (cold build about 5 min, mostly
 downloads).
 
 Without make:
