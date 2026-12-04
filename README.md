@@ -22,7 +22,7 @@ Without make:
 ```
 docker build -t lantern:local .
 mkdir -p out
-docker run --rm --network none -v "$(pwd)/out:/app/out" lantern:local
+docker run --rm --network none --user "$(id -u):$(id -g)" -v "$(pwd)/out:/app/out" lantern:local
 ```
 
 Outputs in `out/`: `report.html`, `valuations.csv`, `results.json`, `quarantine.csv`,
