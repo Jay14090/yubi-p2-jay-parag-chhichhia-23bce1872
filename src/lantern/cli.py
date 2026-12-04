@@ -285,14 +285,20 @@ def bench(
 ) -> None:
     """Measure accuracy, calibration, latency, filter cost, pricing parity and scale."""
     from lantern.app import json_safe
-    from lantern.bench.harness import QUICK_TIERS, TIERS, run_bench
+    from lantern.bench.harness import FRESH_SEEDS, QUICK_TIERS, TIERS, run_bench
     from lantern.bench.markdown import render
 
     _setup_logging(verbose)
     t0 = time.perf_counter()
     try:
         cfg = load_config(config)
-        results = run_bench(cfg, data, _truth_or_none(truth), tiers=QUICK_TIERS if quick else TIERS)
+        results = run_bench(
+            cfg,
+            data,
+            _truth_or_none(truth),
+            tiers=QUICK_TIERS if quick else TIERS,
+            fresh_seeds=FRESH_SEEDS[:1] if quick else FRESH_SEEDS,
+        )
     except LanternError as exc:
         console.print(f"[red]error:[/red] {exc}")
         raise typer.Exit(code=1) from exc
