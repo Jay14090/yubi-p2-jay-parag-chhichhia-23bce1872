@@ -644,4 +644,6 @@ def write_output(out: SynthOutput, data_dir: str | Path, truth_dir: str | Path) 
     out.truth_trades.to_parquet(truth / "trades_truth.parquet", index=False)
     out.truth_daily.to_parquet(truth / "showcase_truth.parquet", index=False)
     out.truth_curve.to_parquet(truth / "curve_truth.parquet", index=False)
-    (truth / "manifest.json").write_text(json.dumps(out.manifest, indent=2), encoding="utf-8")
+    (truth / "manifest.json").write_text(
+        json.dumps(out.manifest, indent=2), encoding="utf-8", newline="\n"
+    )
