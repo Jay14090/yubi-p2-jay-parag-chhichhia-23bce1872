@@ -119,7 +119,7 @@ def test_non_finite_or_indefinite_covariance_raises(cfg: LanternConfig) -> None:
         flt.check_covariance(full=False)
     flt = _filter(cfg)
     flt.P[0, 1] = flt.P[1, 0] = 10 * flt.P[0, 0]
-    with pytest.raises(CovarianceError, match="PSD"):
+    with pytest.raises(CovarianceError, match="positive semi-definite"):
         flt.check_covariance(full=True)
     flt = _filter(cfg)
     batch = _obs(flt, [0], [1.0])

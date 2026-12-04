@@ -36,7 +36,7 @@ from scipy.linalg import solve_triangular
 
 from lantern.core.config import HyperValues, RobustConfig
 from lantern.core.errors import CovarianceError
-from lantern.core.tolerances import PSD_EIGEN_FLOOR, SYMMETRY_TOL
+from lantern.model.covariance import Covariance, DenseCovariance, FactorCovariance
 from lantern.model.structure import FactorStructure
 
 FloatArray = NDArray[np.float64]
@@ -134,6 +134,7 @@ class SpreadFilter:
         robust: RobustConfig,
         market_mean: FloatArray,
         vol_scaling: str = "level",
+        covariance: str = "dense",
     ) -> None:
         self.structure = structure
         self.hyper = hyper
@@ -147,7 +148,9 @@ class SpreadFilter:
         p0[:s0] = hyper.p0_market
         p0[s0:i0] = hyper.p0_sector
         p0[i0:] = hyper.p0_issuer
-        self.P = np.diag(p0)
+        self.cov: Covariance = (
+            FactorCovariance(p0, i0) if covariance == "factor" else DenseCovariance(p0)
+        )
         q = np.empty(d)
         q[:s0] = hyper.q_market * market_vol_scale(structure, market_mean, vol_scaling)
         q[s0:i0] = hyper.q_sector
@@ -155,20 +158,30 @@ class SpreadFilter:
         self.q = q
         self.b = np.zeros(structure.n_bonds)
         self.v = np.full(structure.n_bonds, hyper.p0_bond)
-        self._diag = np.arange(d)
+
+    @property
+    def P(self) -> FloatArray:  # noqa: N802 (matrix notation)
+        """Full state covariance (the stored matrix when dense, else the implied one)."""
+        return np.asarray(self.cov.dense())
+
+    @P.setter
+    def P(self, value: FloatArray) -> None:  # noqa: N802
+        if not isinstance(self.cov, DenseCovariance):
+            raise TypeError("only a dense state covariance can be assigned")
+        self.cov.P = np.asarray(value, dtype=np.float64)
 
     # ----- time and events ------------------------------------------------------------
     def advance(self, business_days: int) -> None:
         """Propagate ``business_days`` days of random-walk process noise."""
         if business_days <= 0:
             return
-        self.P[self._diag, self._diag] += business_days * self.q
+        self.cov.add_diag(business_days * self.q)
         self.v += business_days * self.hyper.q_bond
 
     def rating_shock(self, issuer: int, notches: int) -> None:
         """Inflate an issuer factor's variance after a rating action of ``notches``."""
         k = self.structure.issuer_offset + issuer
-        self.P[k, k] += notches * self.hyper.rating_shock
+        self.cov.add_at(k, notches * self.hyper.rating_shock)
 
     # ----- prediction -----------------------------------------------------------------
     def ordered_state(self) -> FloatArray:
@@ -180,7 +193,7 @@ class SpreadFilter:
         st = self.structure
         x = self.x.copy()
         levels = x[: st.n_market].reshape(st.n_buckets, st.n_nodes)
-        weights = 1.0 / np.diag(self.P)[: st.n_market].reshape(st.n_buckets, st.n_nodes)
+        weights = 1.0 / self.cov.diag()[: st.n_market].reshape(st.n_buckets, st.n_nodes)
         for k in range(st.n_nodes):
             levels[:, k] = isotonic_increasing(levels[:, k], weights[:, k])
         x[: st.n_market] = levels.ravel()
@@ -192,7 +205,7 @@ class SpreadFilter:
         """Mean and variance of ``h' x`` for each row of loadings."""
         x = self.ordered_state() if ordered else self.x
         mean = np.einsum("nc,nc->n", w, x[idx])
-        sub = self.P[idx[:, :, None], idx[:, None, :]]
+        sub = self.cov.entries(idx[:, :, None], idx[:, None, :])
         var = np.einsum("nc,ncd,nd->n", w, sub, w)
         return mean, np.maximum(var, 0.0)
 
@@ -243,10 +256,7 @@ class SpreadFilter:
         w: FloatArray,
         offset: FloatArray,
     ) -> tuple[float, int]:
-        P = self.P
-        pht = np.zeros((P.shape[0], len(bonds)))
-        for c in range(idx.shape[1]):
-            pht += P[:, idx[:, c]] * w[:, c]
+        pht = self.cov.columns(idx, w)
         hpht = np.zeros((len(bonds), len(bonds)))
         for c in range(idx.shape[1]):
             hpht += w[:, c][:, None] * pht[idx[:, c], :]
@@ -263,7 +273,7 @@ class SpreadFilter:
         w_t = solve_triangular(chol, pht.T, lower=True, check_finite=False)
         u = solve_triangular(chol, nu, lower=True, check_finite=False)
         self.x += w_t.T @ u
-        self.P = P - w_t.T @ w_t
+        self.cov.downdate(w_t)
         l_inv = solve_triangular(chol, np.eye(len(bonds)), lower=True, check_finite=False)
         s_inv_diag = np.einsum("ij,ij->j", l_inv, l_inv)
         s_nu = solve_triangular(chol.T, u, lower=False, check_finite=False)
@@ -275,22 +285,10 @@ class SpreadFilter:
 
     # ----- numerical hygiene ----------------------------------------------------------
     def check_covariance(self, full: bool) -> None:
-        """Raise :class:`CovarianceError` if ``P`` lost symmetry or positive semi-definiteness.
+        """Raise :class:`CovarianceError` if the state covariance is broken.
 
-        The cheap check (finite, diagonal positive) runs every day. The full check, on
-        request, also measures and removes rounding asymmetry and checks the smallest
-        eigenvalue."""
-        P = self.P
-        diag = np.diag(P)
-        if not np.all(np.isfinite(diag)) or not np.isfinite(float(P.sum())):
-            raise CovarianceError("state covariance contains non-finite values")
-        if np.min(diag) <= 0 or np.min(self.v) <= 0:
+        The cheap check (finite, variances positive) runs every day; the full check also
+        removes rounding asymmetry and confirms positive semi-definiteness."""
+        if not np.all(np.isfinite(self.v)) or np.min(self.v) <= 0:
             raise CovarianceError("state covariance has a non-positive variance")
-        if full:
-            scale = float(np.max(diag))
-            if np.max(np.abs(P - P.T)) > SYMMETRY_TOL * max(scale, 1.0):
-                raise CovarianceError("state covariance is not symmetric")
-            self.P = 0.5 * (P + P.T)
-            smallest = float(np.linalg.eigvalsh(self.P)[0])
-            if smallest < PSD_EIGEN_FLOOR * max(scale, 1.0):
-                raise CovarianceError(f"state covariance not PSD (min eigenvalue {smallest})")
+        self.cov.check(full)

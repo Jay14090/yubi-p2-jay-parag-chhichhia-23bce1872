@@ -182,6 +182,7 @@ def fit_model(
 
     ss = cfg.state_space
     robust = ss.robust
+    cov_kind = ss.covariance_kind(len(structure.issuer_ids))
     if ablation.no_gating:
         robust = robust.model_copy(update={"huber_k": 1e9, "gate_k": 2e9})
     train = (data.day > splits.burn_end) & (data.day <= splits.train_end)
@@ -220,6 +221,7 @@ def fit_model(
             until_day=splits.train_end,
             psd_check_every=ss.psd_check_every,
             vol_scaling=ss.market_vol_scaling,
+            covariance=cov_kind,
         )
         n_first = int(np.searchsorted(data.day, splits.train_end, side="right"))
         feats_train = prior_features(
@@ -242,6 +244,7 @@ def fit_model(
         offsets=offsets,
         psd_check_every=ss.psd_check_every,
         vol_scaling=ss.market_vol_scaling,
+        covariance=cov_kind,
     )
     timings["filter"] = time.perf_counter() - t
 

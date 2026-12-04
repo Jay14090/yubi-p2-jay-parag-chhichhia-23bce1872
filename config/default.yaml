@@ -118,6 +118,8 @@ state_space:
     q_bond: [0.0001, 25.0]
     p0_bond: [1.0, 10000.0]
   estimate: ["q_market", "q_sector", "q_issuer", "q_bond", "p0_bond"]
+  covariance: auto                     # dense (exact) | factor (scalable) | auto
+  factor_above_issuers: 600            # auto switches to the factor covariance above this
   market_vol_scaling: level            # market node variance ~ q_market * (bucket level / typical)^2
   mle_max_iter: 5                      # each evaluation is a full filter pass (run budget)
   mle_window_days: 200                 # most recent training days used in the likelihood
