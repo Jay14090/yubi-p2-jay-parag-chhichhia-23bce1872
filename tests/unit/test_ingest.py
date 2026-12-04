@@ -11,6 +11,7 @@ import pytest
 
 from lantern.core.config import LanternConfig
 from lantern.core.errors import DataError
+from lantern.core.ratings import RatingScale
 from lantern.ingest import load_market
 from lantern.ingest.readers import canonical, normalise_columns
 
@@ -222,3 +223,23 @@ def test_future_rows_do_not_change_snapshot(tmp_path: Path, cfg: LanternConfig) 
             getattr(base.market.snapshot(cutoff), frame),
             getattr(more.market.snapshot(cutoff), frame),
         )
+
+
+def test_bond_rating_seeded_before_first_action(tmp_path: Path, cfg: LanternConfig) -> None:
+    """A master carrying the post-action rating is re-seeded to the action's old rating, so
+    replaying the action does not double-count it or leak it into earlier dates."""
+    current = BONDS.copy()
+    current.loc[current["Issuer"] == "I3", "Credit Rating"] = "BBB+"
+    res = load_market(write_dir(tmp_path, "csv", bonds=current), cfg)
+    bonds = res.market.bonds
+    assert bonds.loc["INE003C07DD5", "rating"] == "A"
+    assert bonds.loc["INE003C07DD5", "rating_ordinal"] == cfg_ordinal(cfg, "A")
+    assert bonds.loc["INE001A07AA1", "rating"] == "AAA"  # no actions: master kept
+    assert any("re-seeded" in note for note in res.inferences)
+    untouched = load_market(write_dir(tmp_path / "b", "csv"), cfg)
+    assert not any("re-seeded" in note for note in untouched.inferences)
+
+
+def cfg_ordinal(cfg: LanternConfig, rating: str) -> int:
+    return RatingScale.from_config(cfg.ratings).ordinal(rating)
+

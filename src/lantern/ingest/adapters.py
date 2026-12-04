@@ -438,6 +438,34 @@ def _load_ratings(
     return out.sort_values(["day", "issuer_id"], kind="stable").reset_index(drop=True)
 
 
+def _seed_ratings(
+    bonds: pd.DataFrame, ratings: pd.DataFrame, scale: RatingScale, notes: _Inferences
+) -> pd.DataFrame:
+    """Starting rating of each bond: the ``old_rating`` of its issuer's earliest action.
+
+    A bond master may carry the current rating (future information for earlier dates) or
+    the rating at issue; replaying every action on top of either double-counts or looks
+    ahead. The rating in force before an issuer's first action is unambiguous, so it seeds
+    that issuer's bonds; issuers without actions keep the master rating, which is then
+    correct on every date."""
+    first = ratings[ratings["old_rating"] != ""].drop_duplicates("issuer_id", keep="first")
+    start = dict(zip(first["issuer_id"], first["old_rating"], strict=True))
+    if not start:
+        return bonds
+    seeded = bonds["issuer_id"].map(start)
+    changed = seeded.notna() & (seeded != bonds["rating"])
+    if not changed.any():
+        return bonds
+    notes.note(
+        f"{int(changed.sum())} bonds re-seeded to the rating before their issuer's first "
+        "rating action (the bond master disagreed)"
+    )
+    out = bonds.copy()
+    out.loc[changed, "rating"] = seeded[changed]
+    out.loc[changed, "rating_ordinal"] = [scale.ordinal(r) for r in seeded[changed]]
+    return out
+
+
 def load_market(
     data_dir: str | Path, cfg: LanternConfig, calendar: BusinessCalendar | None = None
 ) -> IngestResult:
@@ -474,5 +502,6 @@ def load_market(
         raise DataError(f"trade derivation failed: {exc}") from exc
     curve = _load_curve(curve_raw, cfg, q, notes)
     ratings = _load_ratings(raw["ratings"], cfg, bonds, scale, q)
+    bonds = _seed_ratings(bonds, ratings, scale, notes)
     market = MarketData(bonds=bonds, trades=trades, curve=curve, ratings=ratings)
     return IngestResult(market, universe, q.frame(), notes.items, cal, sources)

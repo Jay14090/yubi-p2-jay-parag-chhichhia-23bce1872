@@ -16,7 +16,7 @@ All conventions are configuration (`config/default.yaml`, section `conventions` 
 | Prices | clean and dirty per 100 of outstanding face | amortising bonds per outstanding notional |
 | Amortisation and step coupons | schedules of (date, fraction) and (date, rate) | |
 | Spread | continuously compounded z-spread over the fitted NSS zero curve, bps | |
-| Ratings | 18-notch scale AAA to D, agency suffixes normalised; buckets AAA, AA, A, BBB, HY | rating actions take effect from the next trading day |
+| Ratings | 18-notch scale AAA to D, agency suffixes normalised; buckets AAA, AA, A, BBB, HY | rating actions take effect from the next trading day; a bond starts at the `old_rating` of its issuer's first action (the master rating only when the issuer has no actions) |
 | Trade sizes | notional in rupees; models use crore (1e7) | |
 | Dates | ISO dates; timestamps are converted to dates in exchange time | stored as int days since 1970-01-01 |
 

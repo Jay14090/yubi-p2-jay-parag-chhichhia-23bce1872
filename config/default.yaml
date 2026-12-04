@@ -63,7 +63,7 @@ ingest:
     coupon_rate: ["coupon_rate", "coupon", "coupon_pct", "coupon_(%)"]
     maturity_date: ["maturity_date", "maturity", "redemption_date"]
     issue_date: ["issue_date", "allotment_date", "dated_date"]
-    rating: ["rating", "credit_rating", "current_rating"]
+    rating: ["rating", "credit_rating"]
     price: ["price", "clean_price", "trade_price", "price_(clean)"]
     yield: ["yield", "ytm", "trade_yield", "yield_(%)"]
     ts: ["ts", "timestamp", "trade_time", "trade_datetime", "datetime", "trade_date"]
