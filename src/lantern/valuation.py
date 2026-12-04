@@ -16,7 +16,12 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
-from lantern.calibration.conformal import ACIState, Calibrator, staleness_band
+from lantern.calibration.conformal import (
+    ACIState,
+    Calibrator,
+    finite_multipliers,
+    staleness_band,
+)
 from lantern.calibration.intervals import (
     clean_from_spread,
     confidence_grade,
@@ -103,7 +108,7 @@ def stream_aci(fit: ModelFit, cal: Calibrator, frame: pd.DataFrame) -> ACIState:
     for k in range(len(starts)):
         sl = slice(bounds[k], bounds[k + 1])
         m = cal.multipliers(band[sl], bucket[sl], levels=aci.current(), mondrian=True)
-        m = np.where(np.isfinite(m), m, float(np.max(cal.scores)))
+        m = finite_multipliers(m, cal.scores)
         miss = np.abs(y[sl] - mean[sl])[:, None] > m * sigma[sl, None]
         aci.update(miss)
     return aci
@@ -233,7 +238,10 @@ def value_universe(
     std = np.sqrt(est.var + curve_var)
     band, bucket = groups(fit, est.staleness, est.rating)
     levels = live.levels()
-    mult = live.calibrator.multipliers(band, bucket, levels=levels, mondrian=True)
+    mult = finite_multipliers(
+        live.calibrator.multipliers(band, bucket, levels=levels, mondrian=True),
+        live.calibrator.scores,
+    )
     lo, hi = spread_bounds(est.mean, sigma, mult)
     iv = map_intervals(batch, zr, tuple(cfg.calibration.levels), lo, hi, cfg.solver)
     clean = clean_from_spread(batch, zr, est.mean)

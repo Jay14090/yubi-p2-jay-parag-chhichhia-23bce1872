@@ -18,7 +18,7 @@ import pandas as pd
 from numpy.typing import NDArray
 
 from lantern import valuation
-from lantern.calibration.conformal import ACIState, Calibrator
+from lantern.calibration.conformal import ACIState, Calibrator, finite_multipliers
 from lantern.calibration.intervals import clean_from_spread
 from lantern.curve.multi import params_asof, zero_rates_multi
 from lantern.evaluate import metrics
@@ -130,7 +130,7 @@ def run_backtest(fit: ModelFit, ablations: dict[str, ModelFit] | None = None) ->
         sl = slice(bounds[k], bounds[k + 1])
         current = aci.current()
         m = cal.multipliers(band[sl], bucket[sl], levels=current, mondrian=True)
-        m = np.where(np.isfinite(m), m, np.nanmax(cal.scores))
+        m = finite_multipliers(m, cal.scores)
         lo[sl] = mean[sl, None] - m * sigma[sl, None]
         hi[sl] = mean[sl, None] + m * sigma[sl, None]
         level_path[sl] = current
