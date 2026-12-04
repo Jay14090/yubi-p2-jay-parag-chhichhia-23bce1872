@@ -150,11 +150,14 @@ def fit_model(
     ablation: Ablation = Ablation(),
     hyper: HyperValues | None = None,
     track: IntArray | None = None,
+    hold_out_cold_start: bool = True,
 ) -> ModelFit:
     """Fit every layer on the training block and predict all trades causally.
 
     ``hyper`` skips maximum likelihood (used by ablations and stress runs that reuse the
-    main fit's hyperparameters); ``track`` lists bonds whose daily latent spread is kept."""
+    main fit's hyperparameters); ``track`` lists bonds whose daily latent spread is kept.
+    ``hold_out_cold_start`` withholds the cold-start issuers' trades before the test block,
+    which only the evaluation wants: live valuation must use every trade it has."""
     timings: dict[str, float] = {}
     t0 = time.perf_counter()
     market = ingest.market
@@ -172,7 +175,7 @@ def fit_model(
     )
     splits = make_splits(spreads["day"].to_numpy(), structure, cfg)
     issuer = structure.bond_issuer[spreads["bond"].to_numpy()]
-    cold = np.isin(issuer, np.array(splits.cold_issuers, dtype=np.int64))
+    cold = np.isin(issuer, np.array(splits.cold_issuers, dtype=np.int64)) & hold_out_cold_start
     spreads["split"] = splits.label(spreads["day"].to_numpy())
     spreads["cold_start"] = cold
     withheld = cold & (spreads["day"].to_numpy() < splits.test_start)

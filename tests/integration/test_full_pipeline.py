@@ -146,3 +146,18 @@ def test_face_value_scaling_leaves_prices_per_100_unchanged(
         after = _value(d, small_cfg, as_of)
         numeric = before.select_dtypes(include=[np.number]).columns
         pd.testing.assert_frame_equal(before[numeric], after[numeric], check_exact=True)
+
+
+def test_live_valuation_uses_every_trade_including_cold_start_issuers(
+    small_market: Path, baseline: tuple[int, pd.DataFrame]
+) -> None:
+    """The evaluation withholds cold-start issuers' early trades; live valuation must not.
+    Every bond that traded on or before the as-of date reports its own staleness."""
+    as_of, frame = baseline
+    trades = pd.read_csv(small_market / "data" / "trades.csv")
+    days = pd.to_datetime(trades["ts"]).dt.date.map(to_days)
+    traded = set(trades.loc[days <= as_of, "isin"])
+    seen = frame[frame["isin"].isin(traded)]
+    assert len(seen) > 0
+    assert (seen["staleness_days"] >= 0).all()
+    assert not seen["method_flags"].str.contains("rating_matrix_fallback").any()
