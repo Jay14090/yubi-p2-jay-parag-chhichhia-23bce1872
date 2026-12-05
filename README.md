@@ -1,5 +1,7 @@
 # Lantern
 
+**Project website & live demo:** https://lantern-yubi-jay.netlify.app
+
 Valuation of illiquid Indian corporate bonds with calibrated uncertainty: daily fair
 price, yield and z-spread for every bond, 80/90/95% intervals whose coverage is measured on
 held-out trades, a confidence grade, drivers and comparable trades.
